@@ -1,9 +1,10 @@
 services:
   - type: web
     name: escola-virtual-backend
-    runtime: docker
+    runtime: node
     plan: free
-    dockerfilePath: ./backend/Dockerfile
+    rootDir: backend
+    buildCommand: npm install
     startCommand: sh -c "node src/db/migrate.js && node src/db/seed.js && node src/server.js"
     envVars:
       - key: DATABASE_URL
