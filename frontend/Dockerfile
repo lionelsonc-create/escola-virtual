@@ -1,5 +1,5 @@
 # ============================================================================
-# Dockerfile — Frontend (Next.js)
+# Dockerfile - Frontend (Next.js)
 # ============================================================================
 FROM node:20-alpine AS builder
 
@@ -15,18 +15,12 @@ ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 
 RUN npm run build
 
-# Imagem de produção (Next.js standalone)
+# Imagem de producao (Next.js static export)
 FROM node:20-alpine AS runner
 WORKDIR /app
-
 ENV NODE_ENV=production
 ENV NEXT_PUBLIC_API_URL=http://localhost:3000
-
-COPY --from=builder /app/.next ./.next
-COPY --from=builder /app/public ./public
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/package.json ./package.json
-
+RUN npm install serve
+COPY --from=builder /app/out ./out
 EXPOSE 3001
-
-CMD ["npm", "start"]
+CMD ["node_modules/.bin/serve", "-s", "out", "-l", "3001"]
