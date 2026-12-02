@@ -1,0 +1,68 @@
+# ============================================================================
+# docker-compose — Escola Virtual (Multi-tenant)
+# Sobe: PostgreSQL + Backend + Frontend
+# ============================================================================
+version: '3.8'
+
+services:
+  # ------------------------------------------------------------
+  # Banco de dados
+  # ------------------------------------------------------------
+  postgres:
+    image: postgres:15-alpine
+    container_name: escola-virtual-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: escola_virtual
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./schema.sql:/docker-entrypoint-initdb.d/schema.sql
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ------------------------------------------------------------
+  # Backend (API)
+  # ------------------------------------------------------------
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: escola-virtual-backend
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/escola_virtual
+      JWT_SECRET: ${JWT_SECRET:-escola-virtual-secret-change-in-production}
+      JWT_EXPIRES_IN: 8h
+      PORT: 3000
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ------------------------------------------------------------
+  # Frontend (Next.js)
+  # ------------------------------------------------------------
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:3000
+    container_name: escola-virtual-frontend
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:3000
+    ports:
+      - "3001:3001"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  postgres_data:

@@ -1,0 +1,61 @@
+# ============================================================================
+# .gitignore — Escola Virtual (Multi-tenant)
+# ============================================================================
+
+# Dependências
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+yarn.lock
+pnpm-lock.yaml
+
+# Build outputs
+.eslintcache
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# Variáveis de ambiente
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# IDE / Editor
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Thumbs
+Thumbs.db
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Testes / cobertura
+coverage/
+.nyc_output/
+
+# Docker (opcional — descomente se quiser ignorar imagens locais)
+# Dockerfile
+# docker-compose.yml
+
+# Backup / banco local
+*.sql.backup
+*.dump
+
+# OS
+Thumbs.db
+desktop.ini
+
+# Temp
+.turbo/
