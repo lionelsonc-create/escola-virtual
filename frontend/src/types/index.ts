@@ -1,4 +1,11 @@
-export type PerfilUsuario = 'admin' | 'coordenador' | 'professor' | 'aluno' | 'responsavel' | 'secretaria';
+export type PerfilUsuario =
+  | 'master'
+  | 'admin'
+  | 'coordenador'
+  | 'professor'
+  | 'aluno'
+  | 'responsavel'
+  | 'secretaria';
 
 export interface Usuario {
   id: string;
@@ -104,6 +111,6 @@ export interface AuthState {
   escola: Escola | null;
   token: string | null;
   estaAutenticado: boolean;
-  login: (token: string, usuario: Usuario, escola: Escola) => void;
+  login: (token: string, usuario: Usuario, escola: Escola | null) => void;
   logout: () => void;
 }
