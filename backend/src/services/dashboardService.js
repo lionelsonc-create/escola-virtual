@@ -193,6 +193,71 @@ class DashboardService {
   }
 
   /**
+   * Desempenho por questao (acertos/erros) - para relatorios de gabarito.
+   * GET /dashboard/desempenho-questao?questao_id=...
+   */
+  static async desempenhoPorQuestao(tenant_id, { questao_id }) {
+    const sql = `
+      SELECT q.id, q.enunciado, q.tipo, q.pontuacao, q.dificuldade, q.alternativas, q.gabarito,
+             ta.id AS tentativa_id, r.id AS resposta_id, r.resposta, r.respondido_em
+      FROM questoes q
+      LEFT JOIN avaliacao_questoes aq ON aq.questao_id = q.id AND aq.tenant_id = q.tenant_id
+      LEFT JOIN tentativas_avaliacao ta ON ta.avaliacao_id = aq.avaliacao_id AND ta.tenant_id = q.tenant_id AND ta.status = 'finalizada'
+      LEFT JOIN respostas_avaliacao r ON r.tentativa_id = ta.id AND r.tenant_id = q.tenant_id
+      WHERE q.tenant_id = $1
+    `;
+    const valores = [tenant_id];
+    let idx = 2;
+    if (questao_id) {
+      sql += ` AND q.id = $${idx}`;
+      valores.push(questao_id);
+      idx++;
+    }
+    sql += ` ORDER BY q.criado_em DESC`;
+
+    const res = await query(sql, valores);
+    const porQuestao = new Map();
+
+    for (const row of res.rows) {
+      const qid = row.id;
+      if (!porQuestao.has(qid)) {
+        porQuestao.set(qid, {
+          questao_id: qid,
+          enunciado: row.enunciado,
+          tipo: row.tipo,
+          pontuacao: row.pontuacao,
+          dificuldade: row.dificuldade,
+          gabarito: row.gabarito ? (typeof row.gabarito === 'string' ? JSON.parse(row.gabarito) : row.gabarito) : (row.resposta_correta ? [row.resposta_correta] : []),
+          tentativas_finalizadas: 0,
+          acertos: 0,
+          erros: 0,
+        });
+      }
+      const info = porQuestao.get(qid);
+      if (row.tentativa_id) {
+        info.tentativas_finalizadas += 1;
+        if (row.resposta_id) {
+          const gabarito = info.gabarito || [];
+          const respostaAluno = (row.resposta || '').trim();
+          let correto = false;
+          if (row.tipo === 'verdadeiro_falso') {
+            const gabVal = gabarito[0] !== undefined ? String(gabarito[0]) : '';
+            correto = respostaAluno.toLowerCase() === gabVal.toLowerCase();
+          } else if (row.tipo === 'multipla_escolha') {
+            correto = gabarito.some((g) => String(g || '').trim() === respostaAluno);
+          } else if (row.tipo === 'lacuna') {
+            correto = gabarito.some((g) => String(g || '').trim().toLowerCase() === respostaAluno.toLowerCase());
+          }
+          if (correto) info.acertos += 1;
+          else info.erros += 1;
+        }
+      }
+    }
+
+    return Array.from(porQuestao.values());
+  }
+
+  /**
    * Dashboard do professor — turmas que ele leciona e desempenho.
    */
   static async dashboardProfessor(tenant_id, professor_id) {

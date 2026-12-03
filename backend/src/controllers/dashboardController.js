@@ -196,6 +196,34 @@ class DashboardController {
       });
     }
   }
+
+  /**
+   * GET /dashboard/desempenho-questao
+   * Desempenho por questao (acertos/erros) - para relatorios de gabarito.
+   * Query: ?questao_id=...
+   */
+  static async desempenhoPorQuestao(req, res) {
+    try {
+      const tenant_id = req.tenant_id;
+      const { questao_id } = req.query;
+
+      const desempenho = await DashboardService.desempenhoPorQuestao(tenant_id, {
+        questao_id,
+      });
+
+      return res.json({
+        sucesso: true,
+        dados: desempenho,
+        total: desempenho.length,
+      });
+    } catch (err) {
+      console.error('Erro ao obter desempenho por questao:', err.message);
+      return res.status(500).json({
+        sucesso: false,
+        erro: 'Erro interno ao obter desempenho por questao',
+      });
+    }
+  }
 }
 
 module.exports = DashboardController;

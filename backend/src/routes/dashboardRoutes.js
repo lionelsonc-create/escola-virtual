@@ -84,4 +84,15 @@ router.get(
   DashboardController.dashboardProfessor
 );
 
+// ------------------------------------------------------------
+// Desempenho por questao (acertos/erros) - para relatorios de gabarito
+// GET /dashboard/desempenho-questao?questao_id=...
+// ------------------------------------------------------------
+router.get(
+  '/desempenho-questao',
+  autenticar,
+  isolarTenant,
+  DashboardController.desempenhoPorQuestao
+);
+
 module.exports = router;
