@@ -1,0 +1,31 @@
+app = "escola-virtual-backend"
+primary_region = "gru"
+
+[build]
+  dockerfile = "backend/Dockerfile"
+
+[env]
+  PORT = "3000"
+  NODE_ENV = "production"
+  JWT_EXPIRES_IN = "8h"
+  CORS_ORIGIN = "https://lionelsonc-create.github.io"
+  FRONTEND_URL = "https://lionelsonc-create.github.io"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = true
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ["app"]
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "5s"
+    method = "GET"
+    path = "/health"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

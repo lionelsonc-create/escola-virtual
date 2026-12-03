@@ -182,6 +182,74 @@ escola-virtual/
 
 ---
 
+## 11. Deploy completo no GitHub (produção — GitHub Native)
+
+O sistema está configurado para rodar **100% via GitHub** (sem servidor local):
+
+### 🌐 Frontend — GitHub Pages (via GitHub Actions)
+
+- **URL**: `https://lionelsonc-create.github.io/escola-virtual/`
+- Workflow: `.github/workflows/deploy-frontend.yml`
+- Gatilho: todo `push` na branch `main`
+- Build: Next.js (`output: 'export'`) + `basePath: '/escola-virtual'`
+- Build env: `NEXT_PUBLIC_API_URL=https://escola-virtual-backend.fly.dev`
+
+### ⚙️ Backend — Fly.io (via GitHub Actions)
+
+- **Imagem**: Docker (`backend/Dockerfile` — roda migrate + seed + API na porta 3000)
+- **Config**: `fly.toml` na raiz do repositório
+- **Workflow**: `.github/workflows/deploy-backend.yml`
+- Gatilho: todo `push` na branch `main`
+
+#### Passo a passo (uma única vez):
+
+1. **Criar conta no Fly.io** (gratuita): https://fly.io
+2. **Instalar Fly CLI** localmente:
+   ```powershell
+   npm install -g flyctl
+   fly auth signup   # ou fly auth login
+   ```
+3. **Criar o token de deploy**:
+   ```powershell
+   flyctl auth token   # copia o token
+   ```
+4. **Adicionar o secret no GitHub** do repositório:
+   - Settings → Secrets and variables → Actions → New repository secret
+   - `FLY_API_TOKEN` = token do passo anterior
+
+Depois de feito isso, **toda vez que você fizer `git push` na branch `main`**, o GitHub Actions:
+1. Buildará a imagem Docker do backend
+2. Fará deploy no Fly.io
+3. Buildará e publicará o frontend no GitHub Pages
+
+### 🗄️ Banco de dados
+
+- **Opção A (recomendada)**: Fly Postgres (criado via CLI):
+  ```powershell
+  flyctl postgres create -n escola-virtual-db -r gru
+  flyctl postgres connect -a escola-virtual-db -database escola_virtual
+  flyctl secrets set DATABASE_URL="postgresql://..."
+  ```
+- **Opção B**: PostgreSQL externo (Supabase, Render, Neon, etc.) — basta definir a variável `DATABASE_URL`.
+
+### 🔑 Variáveis de ambiente do backend (Fly.io → Secrets)
+
+| Chave | Descrição |
+|-------|-----------|
+| `DATABASE_URL` | Connection string do PostgreSQL |
+| `JWT_SECRET` | Segredo JWT (gerar com `openssl rand -hex 32`) |
+| `JWT_EXPIRES_IN` | Expiração do token (ex: `8h`) |
+| `BNCC_API_KEY` | Chave da API BNCC |
+| `FRONTEND_URL` | URL do frontend (ex: `https://lionelsonc-create.github.io`) |
+
+### ✅ Verificação
+
+- Frontend: https://lionelsonc-create.github.io/escola-virtual/
+- Backend: https://escola-virtual-backend.fly.dev/health
+- Banco: PostgreSQL
+
+---
+
 ## 10. Suporte
 
 Se tiver dúvidas sobre:
