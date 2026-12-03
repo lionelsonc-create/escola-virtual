@@ -282,6 +282,29 @@ CREATE INDEX idx_questoes_codigo_bncc ON questoes(codigo_bncc);
 CREATE INDEX idx_questoes_origem ON questoes(origem);
 
 -- ------------------------------------------------------------
+-- 14.1 GABARITO (resposta correta / multipla resposta por questao)
+-- Armazena em JSONB: ["A"] para uma resposta, ou ["A","C"] para multiplas.
+-- ------------------------------------------------------------
+ALTER TABLE questoes ADD COLUMN IF NOT EXISTS gabarito JSONB DEFAULT '[]';
+CREATE INDEX IF NOT EXISTS idx_questoes_gabarito ON questoes(gabarito);
+
+-- ------------------------------------------------------------
+-- 14.2 HISTORICO DE ALTERACOES DE GABARITO
+-- Registra mudancas do gabarito para fins de auditoria.
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS historico_gabaritos (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id   UUID NOT NULL REFERENCES escolas(id) ON DELETE CASCADE,
+    questao_id  UUID NOT NULL REFERENCES questoes(id) ON DELETE CASCADE,
+    gabarito    JSONB NOT NULL DEFAULT '[]',
+    alterado_por UUID REFERENCES usuarios(id) ON DELETE SET NULL,
+    criado_em   TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_historico_gabaritos_tenant ON historico_gabaritos(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_historico_gabaritos_questao ON historico_gabaritos(questao_id);
+
+-- ------------------------------------------------------------
 -- 15. AVALIACOES (provas montadas a partir de questões)
 -- ------------------------------------------------------------
 CREATE TABLE avaliacoes (

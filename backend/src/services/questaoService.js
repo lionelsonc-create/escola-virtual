@@ -12,7 +12,7 @@ class QuestaoService {
   static async listarQuestoes(tenant_id, { disciplina_id, tipo, dificuldade, busca }) {
     let sql = `
       SELECT q.id, q.enunciado, q.tipo, q.alternativas, q.resposta_correta,
-             q.pontuacao, q.dificuldade, q.disciplina_id,
+             q.gabarito, q.pontuacao, q.dificuldade, q.disciplina_id,
              d.nome AS disciplina_nome, q.criado_em
       FROM questoes q
       LEFT JOIN disciplinas d ON d.id = q.disciplina_id AND d.tenant_id = q.tenant_id
@@ -51,6 +51,7 @@ class QuestaoService {
     return res.rows.map((q) => ({
       ...q,
       alternativas: q.alternativas ? (typeof q.alternativas === 'string' ? JSON.parse(q.alternativas) : q.alternativas) : [],
+      gabarito: q.gabarito ? (typeof q.gabarito === 'string' ? JSON.parse(q.gabarito) : q.gabarito) : (q.resposta_correta ? [q.resposta_correta] : []),
     }));
   }
 
@@ -60,7 +61,7 @@ class QuestaoService {
   static async buscarQuestaoPorId(id, tenant_id) {
     const res = await query(
       `SELECT q.id, q.disciplina_id, q.enunciado, q.tipo, q.alternativas,
-              q.resposta_correta, q.pontuacao, q.dificuldade, q.criado_em,
+              q.resposta_correta, q.gabarito, q.pontuacao, q.dificuldade, q.criado_em,
               d.nome AS disciplina_nome
        FROM questoes q
        LEFT JOIN disciplinas d ON d.id = q.disciplina_id AND d.tenant_id = q.tenant_id
@@ -72,13 +73,14 @@ class QuestaoService {
     return {
       ...q,
       alternativas: q.alternativas ? (typeof q.alternativas === 'string' ? JSON.parse(q.alternativas) : q.alternativas) : [],
+      gabarito: q.gabarito ? (typeof q.gabarito === 'string' ? JSON.parse(q.gabarito) : q.gabarito) : (q.resposta_correta ? [q.resposta_correta] : []),
     };
   }
 
   /**
    * Cria uma nova questão vinculada a uma disciplina (opcional).
    */
-  static async criarQuestao(tenant_id, { disciplina_id, enunciado, tipo, alternativas, resposta_correta, pontuacao, dificuldade }) {
+  static async criarQuestao(tenant_id, { disciplina_id, enunciado, tipo, alternativas, resposta_correta, pontuacao, dificuldade, gabarito }) {
     const client = await getClient();
     try {
       await client.query('BEGIN');
@@ -95,14 +97,17 @@ class QuestaoService {
       }
 
       const alternativasJson = alternativas ? JSON.stringify(alternativas) : '[]';
+      const gabaritoArray = Array.isArray(gabarito) && gabarito.length > 0
+        ? gabarito
+        : (resposta_correta ? [resposta_correta] : []);
 
       const res = await client.query(
-        `INSERT INTO questoes (tenant_id, disciplina_id, enunciado, tipo, alternativas, resposta_correta, pontuacao, dificuldade)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-         RETURNING id, disciplina_id, enunciado, tipo, alternativas, resposta_correta, pontuacao, dificuldade, criado_em`,
+        `INSERT INTO questoes (tenant_id, disciplina_id, enunciado, tipo, alternativas, resposta_correta, gabarito, pontuacao, dificuldade)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         RETURNING id, disciplina_id, enunciado, tipo, alternativas, resposta_correta, gabarito, pontuacao, dificuldade, criado_em`,
         [
           tenant_id, disciplina_id || null, enunciado, tipo || 'multipla_escolha',
-          alternativasJson, resposta_correta || null, pontuacao || 1, dificuldade || 'medio',
+          alternativasJson, resposta_correta || null, JSON.stringify(gabaritoArray), pontuacao || 1, dificuldade || 'medio',
         ]
       );
 
@@ -124,7 +129,7 @@ class QuestaoService {
    * Atualiza uma questão existente (dentro do mesmo tenant).
    */
   static async atualizarQuestao(id, tenant_id, dados) {
-    const camposPermitidos = ['enunciado', 'tipo', 'alternativas', 'resposta_correta', 'pontuacao', 'dificuldade', 'disciplina_id'];
+    const camposPermitidos = ['enunciado', 'tipo', 'alternativas', 'resposta_correta', 'gabarito', 'pontuacao', 'dificuldade', 'disciplina_id'];
 
     const campos = [];
     const valores = [];
@@ -135,6 +140,9 @@ class QuestaoService {
         let valor = dados[campo];
         if (campo === 'alternativas' && valor !== null) {
           valor = JSON.stringify(valor);
+        }
+        if (campo === 'gabarito' && valor !== null) {
+          valor = JSON.stringify(Array.isArray(valor) ? valor : []);
         }
         campos.push(`${campo} = $${idx}`);
         valores.push(valor);
@@ -154,6 +162,16 @@ class QuestaoService {
       if (disciplina.rows.length === 0) {
         throw new Error('Disciplina não encontrada nesta escola');
       }
+    }
+
+    // Registrar alteração de gabarito em histórico de auditoria
+    if (dados.gabarito !== undefined) {
+      const gabaritoAtual = JSON.stringify(Array.isArray(dados.gabarito) ? dados.gabarito : []);
+      await query(
+        `INSERT INTO historico_gabaritos (tenant_id, questao_id, gabarito, alterado_por, criado_em)
+         VALUES ($1, $2, $3, NULL, NOW())`,
+        [tenant_id, id, gabaritoAtual]
+      );
     }
 
     valores.push(id, tenant_id);
@@ -190,7 +208,7 @@ class QuestaoService {
    */
   static async sortearQuestoes(tenant_id, { quantidade, disciplina_id, tipo, dificuldade }) {
     let sql = `
-      SELECT id, enunciado, tipo, alternativas, resposta_correta, pontuacao, dificuldade
+      SELECT id, enunciado, tipo, alternativas, resposta_correta, gabarito, pontuacao, dificuldade
       FROM questoes
       WHERE tenant_id = $1
     `;
@@ -222,6 +240,7 @@ class QuestaoService {
     return res.rows.map((q) => ({
       ...q,
       alternativas: q.alternativas ? (typeof q.alternativas === 'string' ? JSON.parse(q.alternativas) : q.alternativas) : [],
+      gabarito: q.gabarito ? (typeof q.gabarito === 'string' ? JSON.parse(q.gabarito) : q.gabarito) : (q.resposta_correta ? [q.resposta_correta] : []),
     }));
   }
 }

@@ -246,16 +246,19 @@ class RespostaAvaliacaoService {
         let pontosGanhos = 0;
 
         if (tent.correcao_automatica) {
-          // Correção automática para questões objetivas
+          // Correção automática para questões objetivas (usa gabarito — pode conter múltiplas respostas)
+          const gabaritoArr = resp.gabarito
+            ? (typeof resp.gabarito === 'string' ? JSON.parse(resp.gabarito) : resp.gabarito)
+            : (resp.resposta_correta ? [resp.resposta_correta] : []);
           const respostaAluno = (resp.resposta || '').trim();
-          const respostaCorreta = (resp.resposta_correta || '').trim();
 
           if (resp.tipo === 'verdadeiro_falso') {
-            correto = respostaAluno.toLowerCase() === respostaCorreta.toLowerCase();
+            const gabVal = gabaritoArr[0] !== undefined ? String(gabaritoArr[0]) : '';
+            correto = respostaAluno.toLowerCase() === gabVal.toLowerCase();
           } else if (resp.tipo === 'multipla_escolha') {
-            correto = respostaAluno === respostaCorreta;
+            correto = gabaritoArr.some((g) => String(g || '').trim() === respostaAluno);
           } else if (resp.tipo === 'lacuna') {
-            correto = respostaAluno.toLowerCase() === respostaCorreta.toLowerCase();
+            correto = gabaritoArr.some((g) => String(g || '').trim().toLowerCase() === respostaAluno.toLowerCase());
           } else {
             // Discursiva e associação: não corrigir automaticamente
             correto = null;
@@ -292,6 +295,17 @@ class RespostaAvaliacaoService {
          RETURNING id, status, nota_final, started_at, finished_at`,
         [notaFinal, tentativa_id, tenant_id]
       );
+
+      // Registrar resultado no boletim escolar (via tabela de notas)
+      if (tent.aluno_id && respostas.rows.length > 0 && notaFinal !== null && respostas.rows[0].disciplina_id) {
+        const disciplinaId = respostas.rows[0].disciplina_id;
+        const anoLetivo = new Date().getFullYear();
+        await client.query(
+          `INSERT INTO notas (tenant_id, aluno_id, disciplina_id, avaliacao_id, valor, periodo, ano_letivo)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [tenant_id, tent.aluno_id, disciplinaId, tent.avaliacao_id, notaFinal, 'prova', anoLetivo]
+        );
+      }
 
       await client.query('COMMIT');
 
