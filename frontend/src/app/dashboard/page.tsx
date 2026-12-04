@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/authStore';
 import { api, setToken, type LinkCadastro } from '@/lib/api';
+import { QrCode } from '@/components/QrCode';
 import type { Disciplina, Escola, Turma } from '@/types';
 
 export default function DashboardPage() {
@@ -274,10 +275,13 @@ export default function DashboardPage() {
 
             {erroCadastro && <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{erroCadastro}</p>}
             {linkCriado && (
-              <div className="mt-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-                <p className="font-semibold">Link criado com sucesso!</p>
-                <p>URL: {linkCriado.link_cadastro}</p>
-                <p>Token: {linkCriado.token}</p>
+              <div className="mt-4 flex flex-col gap-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800 sm:flex-row sm:items-center">
+                <QrCode value={linkCriado.link_cadastro} size={160} alt="QR Code do link de matrícula" />
+                <div className="min-w-0">
+                  <p className="font-semibold">Link criado com sucesso!</p>
+                  <p className="break-all">URL: {linkCriado.link_cadastro}</p>
+                  <p className="break-all text-xs">Token: {linkCriado.token}</p>
+                </div>
               </div>
             )}
 
@@ -288,10 +292,13 @@ export default function DashboardPage() {
               ) : (
                 <ul className="space-y-2">
                   {links.map((l) => (
-                    <li key={l.id} className="rounded-lg border border-slate-200 px-3 py-2 text-sm">
-                      <span className="font-medium">{l.nome_aluno || l.email_aluno || 'Aluno'}</span>
-                      <span className="ml-2 text-slate-500">{l.usado ? 'Usado' : 'Disponível'}</span>
-                      <div className="mt-1 break-all text-xs text-slate-600">{l.link_cadastro}</div>
+                    <li key={l.id} className="flex items-center gap-3 rounded-lg border border-slate-200 px-3 py-2 text-sm">
+                      <QrCode value={l.link_cadastro} size={72} alt={`QR Code de ${l.nome_aluno || l.email_aluno || 'aluno'}`} />
+                      <div className="min-w-0">
+                        <span className="font-medium">{l.nome_aluno || l.email_aluno || 'Aluno'}</span>
+                        <span className="ml-2 text-slate-500">{l.usado ? 'Usado' : 'Disponível'}</span>
+                        <div className="mt-1 break-all text-xs text-slate-600">{l.link_cadastro}</div>
+                      </div>
                     </li>
                   ))}
                 </ul>
