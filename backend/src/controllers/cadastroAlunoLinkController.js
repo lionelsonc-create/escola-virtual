@@ -29,7 +29,7 @@ class CadastroAlunoLinkController {
         dados: {
           id: link.id,
           token: link.token,
-          link_cadastro: `${process.env.FRONTEND_URL || 'http://localhost:3001'}/cadastro/${link.token}`,
+          link_cadastro: `${process.env.FRONTEND_URL || 'http://localhost:3001'}/cadastro?token=${link.token}`,
           qr_code_data: link.qr_code_data,
           nome_aluno: link.nome_aluno,
           email_aluno: link.email_aluno,
@@ -98,6 +98,59 @@ class CadastroAlunoLinkController {
       return res.status(500).json({
         sucesso: false,
         erro: 'Erro interno ao validar token',
+      });
+    }
+  }
+
+  /**
+   * POST /cadastro-aluno/registrar/:token
+   * Cadastra o aluno a partir de um link de convite (PÚBLICO).
+   * Corpo: { nome?, email?, senha }
+   */
+  static async registrarAluno(req, res) {
+    try {
+      const { token } = req.params;
+      const { nome, email, senha } = req.body;
+
+      if (!senha || String(senha).length < 6) {
+        return res.status(400).json({
+          sucesso: false,
+          erro: 'A senha deve ter pelo menos 6 caracteres',
+        });
+      }
+
+      const resultado = await CadastroAlunoLinkService.registrarAluno(token, {
+        nome,
+        email,
+        senha,
+      });
+
+      return res.status(201).json({
+        sucesso: true,
+        mensagem: 'Aluno cadastrado com sucesso',
+        dados: resultado,
+      });
+    } catch (err) {
+      console.error('Erro ao registrar aluno via link:', err.message);
+      const msg = err.message || '';
+
+      if (msg.includes('já cadastrado')) {
+        return res.status(409).json({ sucesso: false, erro: msg });
+      }
+
+      if (
+        msg.includes('não encontrado') ||
+        msg.includes('já foi utilizado') ||
+        msg.includes('expirou') ||
+        msg.includes('Informe') ||
+        msg.includes('senha')
+      ) {
+        return res.status(400).json({ sucesso: false, erro: msg });
+      }
+
+      return res.status(500).json({
+        sucesso: false,
+        erro: 'Erro interno ao cadastrar aluno',
       });
     }
   }

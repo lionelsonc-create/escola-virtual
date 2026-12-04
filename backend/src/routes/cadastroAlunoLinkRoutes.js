@@ -39,6 +39,16 @@ router.get(
 );
 
 // ------------------------------------------------------------
+// Cadastrar aluno a partir do link (PÚBLICO)
+// POST /cadastro-aluno/registrar/:token
+// Corpo: { nome?, email?, senha }
+// ------------------------------------------------------------
+router.post(
+  '/registrar/:token',
+  CadastroAlunoLinkController.registrarAluno
+);
+
+// ------------------------------------------------------------
 // Gerar QR code (PÚBLICO — para exibição/impressão)
 // GET /cadastro-aluno/qrcode/:token
 // ------------------------------------------------------------

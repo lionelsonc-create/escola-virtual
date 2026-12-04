@@ -98,6 +98,18 @@ export const api = {
   listarLinksCadastro: (usado?: boolean) =>
     request<LinkCadastro[]>(`/cadastro-aluno/links${usado !== undefined ? `?usado=${usado}` : ''}`),
 
+  validarTokenCadastro: (token: string) =>
+    request<LinkCadastro>(`/cadastro-aluno/validar/${token}`),
+
+  registrarAlunoViaToken: (
+    token: string,
+    data: { nome?: string; email?: string; senha: string }
+  ) =>
+    request<{ usuario: Usuario }>(`/cadastro-aluno/registrar/${token}`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
   criarEscola: (data: Record<string, unknown>) =>
     request<unknown>('/master/escolas', { method: 'POST', body: JSON.stringify(data) }),
 

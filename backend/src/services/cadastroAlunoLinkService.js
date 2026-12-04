@@ -1,5 +1,6 @@
 const { query } = require('../db/connection');
 const crypto = require('crypto');
+const AuthService = require('./authService');
 
 /**
  * Serviço de Cadastro de Alunos via Link / QR Code.
@@ -19,7 +20,7 @@ class CadastroAlunoLinkService {
    */
   static async criarLinkConvite(tenant_id, { nome_aluno, email_aluno, turma_id, disciplina_id, expira_em, criado_por }) {
     const token = this.gerarToken();
-    const qrCodeData = `${process.env.FRONTEND_URL || 'http://localhost:3001'}/cadastro/${token}`;
+    const qrCodeData = `${process.env.FRONTEND_URL || 'http://localhost:3001'}/cadastro?token=${token}`;
 
     const res = await query(
       `INSERT INTO cadastro_aluno_link (tenant_id, token, qr_code_data, nome_aluno,
@@ -88,6 +89,54 @@ class CadastroAlunoLinkService {
   }
 
   /**
+   * Cadastra o aluno a partir de um token de convite (fluxo público).
+   * Cria o usuário no tenant do link, matricula na turma (se houver) e
+   * marca o link como utilizado.
+   */
+  static async registrarAluno(token, { nome, email, senha }) {
+    const validacao = await this.validarToken(token);
+    if (!validacao.valido) {
+      throw new Error(validacao.erro);
+    }
+
+    const link = validacao.dados;
+    const nomeFinal = (link.nome_aluno && String(link.nome_aluno).trim()) || (nome && String(nome).trim());
+    const emailFinal = (link.email_aluno && String(link.email_aluno).trim()) || (email && String(email).trim());
+
+    if (!nomeFinal || !emailFinal || !senha) {
+      throw new Error('Informe nome, e-mail e senha');
+    }
+    if (String(senha).length < 6) {
+      throw new Error('A senha deve ter pelo menos 6 caracteres');
+    }
+
+    const usuario = await AuthService.cadastrarUsuario({
+      nome: nomeFinal,
+      email: emailFinal,
+      senha,
+      perfil: link.perfil || 'aluno',
+      tenant_id: link.tenant_id,
+    });
+
+    if (link.turma_id) {
+      await query(
+        `INSERT INTO matriculas (tenant_id, aluno_id, turma_id, status)
+         VALUES ($1, $2, $3, 'ativa')
+         ON CONFLICT (aluno_id, turma_id, tenant_id) DO NOTHING`,
+        [link.tenant_id, usuario.id, link.turma_id]
+      );
+    }
+
+    await this.marcarComoUsado(token, usuario.id);
+
+    return {
+      usuario,
+      turma_id: link.turma_id || null,
+      disciplina_id: link.disciplina_id || null,
+    };
+  }
+
+  /**
    * Marca o link como usado após o cadastro do aluno.
    */
   static async marcarComoUsado(token, usuarioId) {
@@ -115,7 +164,7 @@ class CadastroAlunoLinkService {
       tipo: 'cadastro_aluno',
       nome_aluno: link.dados.nome_aluno,
       email_aluno: link.dados.email_aluno,
-      url: `${process.env.FRONTEND_URL || 'http://localhost:3001'}/cadastro/${token}`,
+      url: `${process.env.FRONTEND_URL || 'http://localhost:3001'}/cadastro?token=${token}`,
     };
 
     return {
