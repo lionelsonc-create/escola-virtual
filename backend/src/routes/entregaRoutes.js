@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router({ mergeParams: true });
 const EntregaController = require('../controllers/entregaController');
-const { autenticar, autorizar, isolarTenant } = require('../middleware/auth');
+const { autenticar, isolarTenant } = require('../middleware/auth');
 
 // ------------------------------------------------------------
 // Listar entregas de uma atividade (dentro do tenant do usuário)
@@ -11,7 +11,27 @@ const { autenticar, autorizar, isolarTenant } = require('../middleware/auth');
 router.get('/', autenticar, isolarTenant, EntregaController.listar);
 
 // ------------------------------------------------------------
+// Minhas entregas (aluno vê suas próprias entregas)
+// GET /entregas/minhas
+// (também acessível como /atividades/:atividade_id/entregas/minhas)
+// ------------------------------------------------------------
+router.get('/minhas', autenticar, isolarTenant, EntregaController.listarMinhas);
+
+// ------------------------------------------------------------
+// Entregas pendentes de correção (professor/admin/coordenador/secretaria)
+// GET /entregas/pendentes-correcao
+// (também acessível como /atividades/:atividade_id/entregas/pendentes-correcao)
+// ------------------------------------------------------------
+router.get(
+  '/pendentes-correcao',
+  autenticar,
+  isolarTenant,
+  EntregaController.listarPendentesCorrecao
+);
+
+// ------------------------------------------------------------
 // Buscar entrega pelo ID (dentro do tenant do usuário)
+// IMPORTANTE: deve vir depois das rotas estáticas acima.
 // ------------------------------------------------------------
 router.get('/:id', autenticar, isolarTenant, EntregaController.buscarPorId);
 
@@ -23,30 +43,9 @@ router.get('/:id', autenticar, isolarTenant, EntregaController.buscarPorId);
 router.post('/', autenticar, isolarTenant, EntregaController.criar);
 
 // ------------------------------------------------------------
-// Minhas entregas (aluno vê suas próprias entregas)
-// Query: ?status=entregue
-// ------------------------------------------------------------
-router.get('/minhas', autenticar, isolarTenant, EntregaController.listarMinhas);
-
-// ------------------------------------------------------------
-// Entregas pendentes de correção (professor/admin/coordenador/secretaria)
-// ------------------------------------------------------------
-router.get(
-  '/pendentes-correcao',
-  autenticar,
-  isolarTenant,
-  EntregaController.listarPendentesCorrecao
-);
-
-// ------------------------------------------------------------
 // Corrigir entrega (nota + feedback)
 // PUT /entregas/:id/corrigir
 // ------------------------------------------------------------
-router.put(
-  '/:id/corrigir',
-  autenticar,
-  isolarTenant,
-  EntregaController.corrigir
-);
+router.put('/:id/corrigir', autenticar, isolarTenant, EntregaController.corrigir);
 
 module.exports = router;

@@ -146,6 +146,11 @@ app.use('/salas/:sala_id/atividades', atividadeRoutes);
 app.use('/atividades/:atividade_id/entregas', entregaRoutes);
 
 // ------------------------------------------------------------
+// ROTAS DE ENTREGAS (topo) — /entregas/minhas, /entregas/pendentes-correcao
+// ------------------------------------------------------------
+app.use('/entregas', entregaRoutes);
+
+// ------------------------------------------------------------
 // ROTA: Perfil do usuário logado (usa tenant_id)
 // ------------------------------------------------------------
 app.get('/me', autenticar, async (req, res) => {

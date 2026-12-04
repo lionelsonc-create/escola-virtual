@@ -16,6 +16,13 @@ class EntregaController {
       const tenant_id = req.tenant_id;
       const { status, aluno_id } = req.query;
 
+      if (!atividade_id) {
+        return res.status(400).json({
+          sucesso: false,
+          erro: 'atividade_id é obrigatório para listar entregas de uma atividade',
+        });
+      }
+
       const entregas = await EntregaService.listarEntregas(atividade_id, tenant_id, {
         status,
         aluno_id,
