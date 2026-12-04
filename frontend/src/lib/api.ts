@@ -1,4 +1,4 @@
-import type { Disciplina, Escola, Turma, Usuario } from '@/types';
+import type { Aluno, Disciplina, Escola, ResumoAlunos, Turma, Usuario } from '@/types';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
 
@@ -7,6 +7,8 @@ export interface ApiResponse<T = unknown> {
   mensagem?: string;
   dados?: T;
   erro?: string;
+  resumo?: ResumoAlunos;
+  total?: number;
 }
 
 let token: string | null = null;
@@ -82,6 +84,8 @@ export const api = {
   listarTurmas: () => request<Turma[]>('/turmas'),
 
   listarDisciplinas: () => request<Disciplina[]>('/disciplinas'),
+
+  listarAlunos: () => request<Aluno[]>('/alunos'),
 
   criarLinkCadastro: (data: {
     nome_aluno: string;

@@ -53,6 +53,29 @@ export interface Disciplina {
   ativa: boolean;
 }
 
+export interface TurmaResumo {
+  id: string;
+  nome: string;
+  ano_letivo: number;
+  turno?: string;
+  status: string;
+}
+
+export interface Aluno {
+  id: string;
+  nome: string;
+  email: string;
+  ativo: boolean;
+  criado_em: string;
+  turmas: TurmaResumo[];
+  ultima_matricula: string | null;
+}
+
+export interface ResumoAlunos {
+  total_alunos: number;
+  alunos_matriculados: number;
+}
+
 export interface SalaVirtual {
   id: string;
   tenant_id: string;

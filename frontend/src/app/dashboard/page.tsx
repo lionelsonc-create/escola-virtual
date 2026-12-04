@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/authStore';
 import { api, setToken, type LinkCadastro } from '@/lib/api';
 import { QrCode } from '@/components/QrCode';
-import type { Disciplina, Escola, Turma } from '@/types';
+import type { Aluno, Disciplina, Escola, ResumoAlunos, Turma } from '@/types';
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -13,6 +13,11 @@ export default function DashboardPage() {
   const token = useAuthStore((s) => s.token);
   const estaAutenticado = useAuthStore((s) => s.estaAutenticado);
   const logout = useAuthStore((s) => s.logout);
+
+  const podeGerenciar =
+    usuario?.perfil === 'admin' ||
+    usuario?.perfil === 'coordenador' ||
+    usuario?.perfil === 'secretaria';
 
   const [erroAuth, setErroAuth] = useState<string | null>(null);
 
@@ -29,6 +34,10 @@ export default function DashboardPage() {
 
   const [turmas, setTurmas] = useState<Turma[]>([]);
   const [disciplinas, setDisciplinas] = useState<Disciplina[]>([]);
+
+  // ---- Gestão: meus alunos / matrículas ----
+  const [alunos, setAlunos] = useState<Aluno[]>([]);
+  const [resumoAlunos, setResumoAlunos] = useState<ResumoAlunos | null>(null);
 
   // ---- Master: criar escola / usuário ----
   const [escolas, setEscolas] = useState<Escola[]>([]);
@@ -73,6 +82,15 @@ export default function DashboardPage() {
       } catch {
         // ignora falhas de listagem
       }
+      if (podeGerenciar) {
+        try {
+          const resAlunos = await api.listarAlunos();
+          setAlunos(resAlunos.dados ?? []);
+          setResumoAlunos(resAlunos.resumo ?? null);
+        } catch {
+          // ignora falhas de listagem
+        }
+      }
       if (usuario?.perfil === 'master') {
         try {
           const resEscolas = await api.listarEscolas();
@@ -83,7 +101,19 @@ export default function DashboardPage() {
       }
     }
     carregarDados();
-  }, [token, usuario?.perfil]);
+  }, [token, usuario?.perfil, podeGerenciar]);
+
+  async function carregarAlunos() {
+    try {
+      const res = await api.listarAlunos();
+      if (res.sucesso) {
+        setAlunos(res.dados ?? []);
+        setResumoAlunos(res.resumo ?? null);
+      }
+    } catch {
+      // ignora falha ao atualizar
+    }
+  }
 
   async function handleLogout() {
     try {
@@ -206,7 +236,7 @@ export default function DashboardPage() {
           Painel inicial da plataforma. Selecione uma área no menu lateral.
         </p>
 
-        {usuario?.perfil === 'admin' && (
+        {podeGerenciar && (
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <h3 className="mb-4 text-lg font-semibold text-slate-900">
               📋 Cadastro de Alunos — Link / QR Code
@@ -304,6 +334,94 @@ export default function DashboardPage() {
                 </ul>
               )}
             </div>
+          </div>
+        )}
+
+        {podeGerenciar && (
+          <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <h3 className="text-lg font-semibold text-slate-900">👩‍🎓 Meus alunos</h3>
+              <button
+                onClick={carregarAlunos}
+                className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-100"
+              >
+                Atualizar
+              </button>
+            </div>
+
+            <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {[
+                { label: 'Alunos', value: resumoAlunos?.total_alunos ?? alunos.length },
+                { label: 'Matriculados', value: resumoAlunos?.alunos_matriculados ?? 0 },
+                { label: 'Links usados', value: links.filter((l) => l.usado).length },
+                { label: 'Links disponíveis', value: links.filter((l) => !l.usado).length },
+              ].map((card) => (
+                <div key={card.label} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+                  <div className="text-xs text-slate-500">{card.label}</div>
+                  <div className="text-xl font-bold text-slate-900">{card.value}</div>
+                </div>
+              ))}
+            </div>
+
+            {alunos.length === 0 ? (
+              <p className="text-sm text-slate-500">
+                Nenhum aluno cadastrado ainda. Crie um link de matrícula acima e compartilhe com o aluno.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="min-w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
+                      <th className="px-3 py-2">Aluno</th>
+                      <th className="px-3 py-2">Turmas</th>
+                      <th className="px-3 py-2">Status</th>
+                      <th className="px-3 py-2">Cadastro</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {alunos.map((a) => (
+                      <tr key={a.id} className="border-b border-slate-100 align-top">
+                        <td className="px-3 py-2">
+                          <div className="font-medium text-slate-900">{a.nome}</div>
+                          <div className="text-xs text-slate-500">{a.email}</div>
+                        </td>
+                        <td className="px-3 py-2">
+                          {a.turmas.length === 0 ? (
+                            <span className="text-xs text-slate-400">Sem turma</span>
+                          ) : (
+                            <div className="flex flex-wrap gap-1">
+                              {a.turmas.map((t) => (
+                                <span
+                                  key={t.id}
+                                  className="rounded-full bg-blue-50 px-2 py-0.5 text-xs text-blue-700"
+                                >
+                                  {t.nome}
+                                  {t.ano_letivo ? ` (${t.ano_letivo})` : ''}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-3 py-2">
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                              a.turmas.length > 0
+                                ? 'bg-green-50 text-green-700'
+                                : 'bg-amber-50 text-amber-700'
+                            }`}
+                          >
+                            {a.turmas.length > 0 ? 'Matriculado' : 'Sem matrícula'}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2 text-xs text-slate-600">
+                          {a.criado_em ? new Date(a.criado_em).toLocaleDateString('pt-BR') : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         )}
 

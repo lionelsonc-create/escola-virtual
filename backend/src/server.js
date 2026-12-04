@@ -24,6 +24,7 @@ const boletimRoutes = require('./routes/boletimRoutes');
 const dashboardRoutes = require('./routes/dashboardRoutes');
 const provaExternaRoutes = require('./routes/provaExternaRoutes');
 const cadastroAlunoLinkRoutes = require('./routes/cadastroAlunoLinkRoutes');
+const alunoRoutes = require('./routes/alunoRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -121,6 +122,11 @@ app.use('/provas-externas', provaExternaRoutes);
 // ROTAS DE CADASTRO DE ALUNOS VIA LINK / QR CODE
 // ------------------------------------------------------------
 app.use('/cadastro-aluno', cadastroAlunoLinkRoutes);
+
+// ------------------------------------------------------------
+// ROTAS DE ALUNOS — listagem de matrículas (admin/coordenação)
+// ------------------------------------------------------------
+app.use('/alunos', alunoRoutes);
 
 // ------------------------------------------------------------
 // ROTAS MASTER — desenvolvedor com acesso global a todas as escolas
