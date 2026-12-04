@@ -196,9 +196,12 @@ class RespostaAvaliacaoService {
       // Buscar tentativa
       const tentativa = await client.query(
         `SELECT ta.id, ta.avaliacao_id, ta.aluno_id, ta.status, ta.nota_final, ta.finished_at,
-                a.correcao_automatica
+                a.correcao_automatica, t.ano_letivo AS turma_ano_letivo
          FROM tentativas_avaliacao ta
          JOIN avaliacoes a ON a.id = ta.avaliacao_id AND a.tenant_id = ta.tenant_id
+         LEFT JOIN atividades at ON at.id = a.atividade_id AND at.tenant_id = a.tenant_id
+         LEFT JOIN salas_virtuais s ON s.id = at.sala_id AND s.tenant_id = at.tenant_id
+         LEFT JOIN turmas t ON t.id = s.turma_id AND t.tenant_id = s.tenant_id
          WHERE ta.id = $1 AND ta.tenant_id = $2`,
         [tentativa_id, tenant_id]
       );
@@ -288,9 +291,9 @@ class RespostaAvaliacaoService {
       if (tent.aluno_id && respostas.rows.length > 0 && notaFinal !== null && respostas.rows[0].disciplina_id) {
         const disciplinaId = respostas.rows[0].disciplina_id;
         await client.query(
-          `INSERT INTO notas (tenant_id, aluno_id, disciplina_id, avaliacao_id, valor, periodo)
-           VALUES ($1, $2, $3, $4, $5, $6)`,
-          [tenant_id, tent.aluno_id, disciplinaId, tent.avaliacao_id, notaFinal, 'prova']
+          `INSERT INTO notas (tenant_id, aluno_id, disciplina_id, avaliacao_id, valor, periodo, ano_letivo)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [tenant_id, tent.aluno_id, disciplinaId, tent.avaliacao_id, notaFinal, 'prova', tent.turma_ano_letivo || null]
         );
       }
 

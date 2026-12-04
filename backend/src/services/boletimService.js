@@ -9,8 +9,6 @@ class BoletimService {
    * Calcula e gera o boletim de um aluno para um período específico.
    */
   static async gerarBoletim(tenant_id, { aluno_id, periodo, ano_letivo, turma_id, gerado_por }) {
-    const client = await query('BEGIN'); // será corrigido abaixo — veja nota
-    // Na verdade usamos getClient para transação
     const { getClient } = require('../db/connection');
     const c = await getClient();
     try {

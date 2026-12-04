@@ -378,12 +378,16 @@ CREATE TABLE IF NOT EXISTS notas (
     avaliacao_id UUID REFERENCES avaliacoes(id) ON DELETE SET NULL,
     valor       DECIMAL(5,2) NOT NULL,
     periodo     VARCHAR(20), -- 1º bimestre, 2º bimestre, etc.
+    ano_letivo  INTEGER,
     criado_em   TIMESTAMP DEFAULT NOW()
 );
 
 CREATE INDEX IF NOT EXISTS idx_notas_tenant ON notas(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_notas_aluno ON notas(aluno_id);
 CREATE INDEX IF NOT EXISTS idx_notas_disciplina ON notas(disciplina_id);
+
+-- Compatibilidade: bancos já criados antes da coluna ano_letivo.
+ALTER TABLE notas ADD COLUMN IF NOT EXISTS ano_letivo INTEGER;
 
 -- ------------------------------------------------------------
 -- 19. FREQUENCIAS

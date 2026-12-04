@@ -61,11 +61,23 @@ class DashboardService {
       FROM turmas t
       LEFT JOIN matriculas m ON m.turma_id = t.id AND m.tenant_id = t.tenant_id AND m.status = 'ativa'
       LEFT JOIN notas n ON n.aluno_id = m.aluno_id AND n.tenant_id = m.tenant_id
-        AND n.periodo = $2 AND (n.ano_letivo IS NULL OR n.ano_letivo = $3)
-      WHERE t.tenant_id = $1
     `;
-    const valores = [tenant_id, periodo || '', ano_letivo || 0];
-    let idx = 4;
+    const valores = [tenant_id];
+    let idx = 2;
+
+    if (periodo) {
+      sql += ` AND n.periodo = $${idx}`;
+      valores.push(periodo);
+      idx++;
+    }
+
+    if (ano_letivo) {
+      sql += ` AND (n.ano_letivo IS NULL OR n.ano_letivo = $${idx})`;
+      valores.push(ano_letivo);
+      idx++;
+    }
+
+    sql += ` WHERE t.tenant_id = $1`;
 
     if (turma_id) {
       sql += ` AND t.id = $${idx}`;
@@ -91,11 +103,23 @@ class DashboardService {
              MAX(n.valor) AS nota_maxima
       FROM disciplinas d
       LEFT JOIN notas n ON n.disciplina_id = d.id AND n.tenant_id = d.tenant_id
-        AND n.periodo = $2 AND (n.ano_letivo IS NULL OR n.ano_letivo = $3)
-      WHERE d.tenant_id = $1 AND d.ativa = true
     `;
-    const valores = [tenant_id, periodo || '', ano_letivo || 0];
-    let idx = 4;
+    const valores = [tenant_id];
+    let idx = 2;
+
+    if (periodo) {
+      sql += ` AND n.periodo = $${idx}`;
+      valores.push(periodo);
+      idx++;
+    }
+
+    if (ano_letivo) {
+      sql += ` AND (n.ano_letivo IS NULL OR n.ano_letivo = $${idx})`;
+      valores.push(ano_letivo);
+      idx++;
+    }
+
+    sql += ` WHERE d.tenant_id = $1 AND d.ativa = true`;
 
     if (disciplina_id) {
       sql += ` AND d.id = $${idx}`;
@@ -144,20 +168,36 @@ class DashboardService {
    * Alunos com desempenho baixo (para intervenção pedagógica).
    */
   static async alunosDesempenhoBaixo(tenant_id, { limiteMedia = 6, periodo, ano_letivo }) {
-    const res = await query(
-      `SELECT u.id, u.nome AS aluno_nome, t.nome AS turma_nome,
-              AVG(n.valor)::DECIMAL(5,2) AS media_notas
-       FROM usuarios u
-       JOIN matriculas m ON m.aluno_id = u.id AND m.tenant_id = u.tenant_id AND m.status = 'ativa'
-       JOIN turmas t ON t.id = m.turma_id AND t.tenant_id = m.tenant_id
-       JOIN notas n ON n.aluno_id = u.id AND n.tenant_id = u.tenant_id
-         AND n.periodo = $2 AND (n.ano_letivo IS NULL OR n.ano_letivo = $3)
-       WHERE u.tenant_id = $1 AND u.ativo = true
-       GROUP BY u.id, u.nome, t.nome
-       HAVING AVG(n.valor) < $4
-       ORDER BY media_notas ASC`,
-      [tenant_id, periodo || '', ano_letivo || 0, limiteMedia]
-    );
+    let sql = `
+      SELECT u.id, u.nome AS aluno_nome, t.nome AS turma_nome,
+             AVG(n.valor)::DECIMAL(5,2) AS media_notas
+      FROM usuarios u
+      JOIN matriculas m ON m.aluno_id = u.id AND m.tenant_id = u.tenant_id AND m.status = 'ativa'
+      JOIN turmas t ON t.id = m.turma_id AND t.tenant_id = m.tenant_id
+      JOIN notas n ON n.aluno_id = u.id AND n.tenant_id = u.tenant_id
+    `;
+    const valores = [tenant_id];
+    let idx = 2;
+
+    if (periodo) {
+      sql += ` AND n.periodo = $${idx}`;
+      valores.push(periodo);
+      idx++;
+    }
+
+    if (ano_letivo) {
+      sql += ` AND (n.ano_letivo IS NULL OR n.ano_letivo = $${idx})`;
+      valores.push(ano_letivo);
+      idx++;
+    }
+
+    sql += ` WHERE u.tenant_id = $1 AND u.ativo = true
+             GROUP BY u.id, u.nome, t.nome
+             HAVING AVG(n.valor) < $${idx}
+             ORDER BY media_notas ASC`;
+    valores.push(limiteMedia);
+
+    const res = await query(sql, valores);
     return res.rows;
   }
 
