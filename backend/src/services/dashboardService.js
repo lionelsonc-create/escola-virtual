@@ -1,4 +1,5 @@
 const { query } = require('../db/connection');
+const { normalizarGabarito, corrigirResposta } = require('../utils/correcao');
 
 /**
  * Serviço de Dashboard — métricas e indicadores para professores e gestores.
@@ -197,13 +198,14 @@ class DashboardService {
    * GET /dashboard/desempenho-questao?questao_id=...
    */
   static async desempenhoPorQuestao(tenant_id, { questao_id }) {
-    const sql = `
-      SELECT q.id, q.enunciado, q.tipo, q.pontuacao, q.dificuldade, q.alternativas, q.gabarito,
+    let sql = `
+      SELECT q.id, q.enunciado, q.tipo, q.pontuacao, q.dificuldade, q.alternativas,
+             q.gabarito, q.resposta_correta,
              ta.id AS tentativa_id, r.id AS resposta_id, r.resposta, r.respondido_em
       FROM questoes q
       LEFT JOIN avaliacao_questoes aq ON aq.questao_id = q.id AND aq.tenant_id = q.tenant_id
       LEFT JOIN tentativas_avaliacao ta ON ta.avaliacao_id = aq.avaliacao_id AND ta.tenant_id = q.tenant_id AND ta.status = 'finalizada'
-      LEFT JOIN respostas_avaliacao r ON r.tentativa_id = ta.id AND r.tenant_id = q.tenant_id
+      LEFT JOIN respostas_avaliacao r ON r.tentativa_id = ta.id AND r.tenant_id = q.tenant_id AND r.questao_id = q.id
       WHERE q.tenant_id = $1
     `;
     const valores = [tenant_id];
@@ -227,34 +229,33 @@ class DashboardService {
           tipo: row.tipo,
           pontuacao: row.pontuacao,
           dificuldade: row.dificuldade,
-          gabarito: row.gabarito ? (typeof row.gabarito === 'string' ? JSON.parse(row.gabarito) : row.gabarito) : (row.resposta_correta ? [row.resposta_correta] : []),
+          gabarito: normalizarGabarito(row.gabarito, row.resposta_correta),
           tentativas_finalizadas: 0,
           acertos: 0,
           erros: 0,
+          _tentativas: new Set(),
         });
       }
       const info = porQuestao.get(qid);
       if (row.tentativa_id) {
-        info.tentativas_finalizadas += 1;
+        info._tentativas.add(row.tentativa_id);
         if (row.resposta_id) {
-          const gabarito = info.gabarito || [];
-          const respostaAluno = (row.resposta || '').trim();
-          let correto = false;
-          if (row.tipo === 'verdadeiro_falso') {
-            const gabVal = gabarito[0] !== undefined ? String(gabarito[0]) : '';
-            correto = respostaAluno.toLowerCase() === gabVal.toLowerCase();
-          } else if (row.tipo === 'multipla_escolha') {
-            correto = gabarito.some((g) => String(g || '').trim() === respostaAluno);
-          } else if (row.tipo === 'lacuna') {
-            correto = gabarito.some((g) => String(g || '').trim().toLowerCase() === respostaAluno.toLowerCase());
-          }
-          if (correto) info.acertos += 1;
-          else info.erros += 1;
+          const correto = corrigirResposta({
+            tipo: row.tipo,
+            gabarito: row.gabarito,
+            resposta_correta: row.resposta_correta,
+            resposta: row.resposta,
+          });
+          if (correto === true) info.acertos += 1;
+          else if (correto === false) info.erros += 1;
         }
       }
     }
 
-    return Array.from(porQuestao.values());
+    return Array.from(porQuestao.values()).map(({ _tentativas, ...info }) => ({
+      ...info,
+      tentativas_finalizadas: _tentativas.size,
+    }));
   }
 
   /**

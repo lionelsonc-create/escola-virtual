@@ -1,28 +1,40 @@
-const { query, pool } = require('./connection');
+const { pool } = require('./connection');
 const fs = require('fs');
 const path = require('path');
 
+/**
+ * Localiza o schema.sql tanto no ambiente local (backend/src/db -> raiz)
+ * quanto dentro do container (src/db -> /app).
+ */
+function localizarSchema() {
+  const candidatos = [
+    process.env.SCHEMA_PATH,
+    path.resolve(__dirname, '../../schema.sql'), // container: /app/src/db -> /app
+    path.resolve(__dirname, '../../../schema.sql'), // local: backend/src/db -> raiz
+    path.resolve(process.cwd(), 'schema.sql'),
+    '/app/schema.sql',
+    '/schema.sql',
+  ].filter(Boolean);
+
+  for (const candidato of candidatos) {
+    if (fs.existsSync(candidato)) return candidato;
+  }
+
+  throw new Error(
+    `schema.sql não encontrado. Caminhos testados: ${candidatos.join(', ')}`
+  );
+}
+
 async function migrar() {
   try {
-    const schemaPath = path.resolve(__dirname, '../../../schema.sql');
+    const schemaPath = localizarSchema();
     const sql = fs.readFileSync(schemaPath, 'utf8');
 
-    // Remove comentários de linha antes de dividir os statements por ';'
-    const sqlSemComentarios = sql
-      .split(/\r?\n/)
-      .filter((linha) => !linha.trim().startsWith('--'))
-      .join('\n');
+    console.log(`🔧 Aplicando schema (${schemaPath})...`);
 
-    const statements = sqlSemComentarios
-      .split(';')
-      .map((s) => s.trim())
-      .filter((s) => s.length > 0);
-
-    console.log(`🔧 Executando ${statements.length} statements do schema...`);
-
-    for (const statement of statements) {
-      await query(statement);
-    }
+    // O driver pg usa o protocolo "simple query" quando não há parâmetros,
+    // permitindo executar o arquivo inteiro de uma vez (e com idempotência).
+    await pool.query(sql);
 
     console.log('✅ Migration concluída com sucesso!');
     await pool.end();

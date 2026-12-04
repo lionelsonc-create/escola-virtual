@@ -128,7 +128,7 @@ class QuestaoService {
   /**
    * Atualiza uma questão existente (dentro do mesmo tenant).
    */
-  static async atualizarQuestao(id, tenant_id, dados) {
+  static async atualizarQuestao(id, tenant_id, dados, usuario_id = null) {
     const camposPermitidos = ['enunciado', 'tipo', 'alternativas', 'resposta_correta', 'gabarito', 'pontuacao', 'dificuldade', 'disciplina_id'];
 
     const campos = [];
@@ -164,13 +164,24 @@ class QuestaoService {
       }
     }
 
-    // Registrar alteração de gabarito em histórico de auditoria
+    // Registrar alteração de gabarito em histórico de auditoria.
+    // Guarda o gabarito ANTERIOR (para rastrear o que mudou) e quem alterou.
     if (dados.gabarito !== undefined) {
-      const gabaritoAtual = JSON.stringify(Array.isArray(dados.gabarito) ? dados.gabarito : []);
+      const anterior = await query(
+        'SELECT gabarito FROM questoes WHERE id = $1 AND tenant_id = $2',
+        [id, tenant_id]
+      );
+      if (anterior.rows.length === 0) return null;
+
+      const valorAnterior = anterior.rows[0].gabarito;
+      const gabaritoAnterior = Array.isArray(valorAnterior)
+        ? valorAnterior
+        : (typeof valorAnterior === 'string' ? JSON.parse(valorAnterior) : []);
+
       await query(
         `INSERT INTO historico_gabaritos (tenant_id, questao_id, gabarito, alterado_por, criado_em)
-         VALUES ($1, $2, $3, NULL, NOW())`,
-        [tenant_id, id, gabaritoAtual]
+         VALUES ($1, $2, $3, $4, NOW())`,
+        [tenant_id, id, JSON.stringify(gabaritoAnterior), usuario_id]
       );
     }
 
@@ -179,7 +190,8 @@ class QuestaoService {
       UPDATE questoes
       SET ${campos.join(', ')}
       WHERE id = $${idx} AND tenant_id = $${idx + 1}
-      RETURNING id, enunciado, tipo, alternativas, resposta_correta, pontuacao, dificuldade
+      RETURNING id, enunciado, tipo, alternativas, resposta_correta, gabarito,
+                pontuacao, dificuldade, disciplina_id
     `;
 
     const res = await query(sql, valores);
@@ -188,6 +200,7 @@ class QuestaoService {
     return {
       ...q,
       alternativas: q.alternativas ? (typeof q.alternativas === 'string' ? JSON.parse(q.alternativas) : q.alternativas) : [],
+      gabarito: q.gabarito ? (typeof q.gabarito === 'string' ? JSON.parse(q.gabarito) : q.gabarito) : [],
     };
   }
 

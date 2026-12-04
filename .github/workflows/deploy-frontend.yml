@@ -33,7 +33,7 @@ jobs:
         working-directory: frontend
         run: npm run build
         env:
-          NEXT_PUBLIC_API_URL: https://escola-virtual-backend.fly.dev
+          NEXT_PUBLIC_API_URL: https://escola-virtual.fly.dev
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact

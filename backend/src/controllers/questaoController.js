@@ -15,7 +15,7 @@ class QuestaoController {
       const tenant_id = req.tenant_id;
       const { disciplina_id, tipo, dificuldade, busca } = req.query;
 
-      questoes = await QuestaoService.listarQuestoes(tenant_id, {
+      const questoes = await QuestaoService.listarQuestoes(tenant_id, {
         disciplina_id,
         tipo,
         dificuldade,
@@ -75,7 +75,7 @@ class QuestaoController {
   static async criar(req, res) {
     try {
       const tenant_id = req.tenant_id;
-      const { disciplina_id, enunciado, tipo, alternativas, resposta_correta, pontuacao, dificuldade } = req.body;
+      const { disciplina_id, enunciado, tipo, alternativas, resposta_correta, gabarito, pontuacao, dificuldade } = req.body;
 
       if (!enunciado) {
         return res.status(400).json({
@@ -90,6 +90,7 @@ class QuestaoController {
         tipo,
         alternativas,
         resposta_correta,
+        gabarito,
         pontuacao,
         dificuldade,
       });
@@ -125,7 +126,7 @@ class QuestaoController {
       const { id } = req.params;
       const tenant_id = req.tenant_id;
 
-      const questao = await QuestaoService.atualizarQuestao(id, tenant_id, req.body);
+      const questao = await QuestaoService.atualizarQuestao(id, tenant_id, req.body, req.usuario?.id);
 
       if (!questao) {
         return res.status(404).json({
@@ -205,7 +206,7 @@ class QuestaoController {
         });
       }
 
-      questoes = await QuestaoService.sortearQuestoes(tenant_id, {
+      const questoes = await QuestaoService.sortearQuestoes(tenant_id, {
         quantidade,
         disciplina_id,
         tipo,

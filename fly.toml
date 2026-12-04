@@ -1,36 +1,45 @@
-# fly.toml app configuration file generated for escola-virtual-zaaf7a on 2026-12-03T23:45:54Z
-#
-# See https://docs.fly.io/reference/configuration for information about how to use this file.
-#
+# Configuração do Fly.io para o backend da Escola Virtual.
+# O PostgreSQL roda dentro do próprio container, com dados no volume "escola_data".
+# Assim o sistema fica gratuito e sem depender de um banco externo.
 
-app = 'escola-virtual-zaaf7a'
-primary_region = 'gru'
+app = "escola-virtual"
+primary_region = "iad"
 
 [build]
-  dockerfile = 'backend/Dockerfile'
+  dockerfile = "backend/Dockerfile"
 
 [env]
-  CORS_ORIGIN = 'https://lionelsonc-create.github.io'
-  FRONTEND_URL = 'https://lionelsonc-create.github.io'
-  JWT_EXPIRES_IN = '8h'
-  NODE_ENV = 'production'
-  PORT = '3000'
+  PORT = "3000"
+  NODE_ENV = "production"
+  JWT_EXPIRES_IN = "8h"
+  CORS_ORIGIN = "https://lionelsonc-create.github.io"
+  FRONTEND_URL = "https://lionelsonc-create.github.io"
+  PGHOST = "127.0.0.1"
+  PGPORT = "5432"
+  PGUSER = "postgres"
+  PGPASSWORD = "postgres"
+  PGDATABASE = "escola_virtual"
+  PGDATA = "/data/pgdata"
+
+[mounts]
+  source = "escola_data"
+  destination = "/data"
 
 [http_service]
   internal_port = 3000
   force_https = true
-  auto_stop_machines = 'stop'
+  auto_stop_machines = "stop"
   auto_start_machines = true
   min_machines_running = 0
-  processes = ['app']
+  processes = ["app"]
 
   [[http_service.checks]]
-    interval = '30s'
-    timeout = '5s'
-    grace_period = '5s'
-    method = 'GET'
-    path = '/health'
+    interval = "30s"
+    timeout = "10s"
+    grace_period = "60s"
+    method = "GET"
+    path = "/health"
 
 [[vm]]
-  size = 'shared-cpu-1x'
-  memory = '256mb'
+  size = "shared-cpu-1x"
+  memory = "256mb"

@@ -72,9 +72,17 @@ export default function DashboardPage() {
       } catch {
         // ignora falhas de listagem
       }
+      if (usuario?.perfil === 'master') {
+        try {
+          const resEscolas = await api.listarEscolas();
+          setEscolas(resEscolas.dados ?? []);
+        } catch {
+          // ignora falhas de listagem
+        }
+      }
     }
     carregarDados();
-  }, [token]);
+  }, [token, usuario?.perfil]);
 
   async function handleLogout() {
     try {
@@ -101,6 +109,12 @@ export default function DashboardPage() {
       });
       if (res.sucesso && res.dados) {
         setLinkCriado(res.dados);
+        try {
+          const atualizados = await api.listarLinksCadastro();
+          setLinks(atualizados.dados ?? []);
+        } catch {
+          // ignora falha ao atualizar a lista
+        }
       } else {
         setErroCadastro(res.erro || 'Erro ao criar link de cadastro');
       }
@@ -120,10 +134,16 @@ export default function DashboardPage() {
         nome: nomeEscola,
         nome_fantasia: nomeEscola,
         email: emailEscola,
-        cnpj: '00.000.000/0000-00',
         plano,
       });
-      if (!res.sucesso) setErroEscola(res.erro || 'Erro ao criar escola');
+      if (!res.sucesso) {
+        setErroEscola(res.erro || 'Erro ao criar escola');
+        return;
+      }
+      setNomeEscola('');
+      setEmailEscola('');
+      const atualizadas = await api.listarEscolas();
+      setEscolas(atualizadas.dados ?? []);
     } catch {
       setErroEscola('Erro de conexão ao criar escola');
     } finally {

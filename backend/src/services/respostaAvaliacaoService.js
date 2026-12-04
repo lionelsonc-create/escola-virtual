@@ -1,4 +1,5 @@
 const { query, getClient } = require('../db/connection');
+const { normalizarGabarito, corrigirResposta } = require('../utils/correcao');
 
 /**
  * Serviço de Respostas de Avaliação — alunos respondem questões e o sistema corrige automaticamente.
@@ -57,7 +58,7 @@ class RespostaAvaliacaoService {
       }
 
       // Buscar questões vinculadas à avaliação
-      questoes = await client.query(
+      const questoes = await client.query(
         `SELECT aq.id, aq.questao_id, q.enunciado, q.tipo, q.alternativas,
                 q.resposta_correta, q.pontuacao, q.dificuldade, aq.ordem
          FROM avaliacao_questoes aq
@@ -120,13 +121,6 @@ class RespostaAvaliacaoService {
     const client = await getClient();
     try {
       await client.query('BEGIN');
-
-      // Validar tentativa pertence ao tenant e está em andamento
-      const tentativa = await client.query(
-        `SELECT id, status FROM tentativas_avaliacao
-         WHERE id = $1 AND aluno_id = $2 AND tenant_id = $3`,
-        [tentativa_id, null, tenant_id]
-      );
 
       // Nota: precisamos do aluno_id, mas não foi passado. Buscar pela tentativa
       const tentativaInfo = await client.query(
@@ -220,7 +214,8 @@ class RespostaAvaliacaoService {
 
       // Buscar todas as respostas do aluno nesta tentativa
       const respostas = await client.query(
-        `SELECT r.id, r.questao_id, r.resposta, q.resposta_correta, q.pontuacao, q.tipo
+        `SELECT r.id, r.questao_id, r.resposta, q.resposta_correta, q.gabarito,
+                q.pontuacao, q.tipo, q.disciplina_id
          FROM respostas_avaliacao r
          JOIN questoes q ON q.id = r.questao_id AND q.tenant_id = r.tenant_id
          WHERE r.tentativa_id = $1 AND r.tenant_id = $2`,
@@ -246,23 +241,13 @@ class RespostaAvaliacaoService {
         let pontosGanhos = 0;
 
         if (tent.correcao_automatica) {
-          // Correção automática para questões objetivas (usa gabarito — pode conter múltiplas respostas)
-          const gabaritoArr = resp.gabarito
-            ? (typeof resp.gabarito === 'string' ? JSON.parse(resp.gabarito) : resp.gabarito)
-            : (resp.resposta_correta ? [resp.resposta_correta] : []);
-          const respostaAluno = (resp.resposta || '').trim();
-
-          if (resp.tipo === 'verdadeiro_falso') {
-            const gabVal = gabaritoArr[0] !== undefined ? String(gabaritoArr[0]) : '';
-            correto = respostaAluno.toLowerCase() === gabVal.toLowerCase();
-          } else if (resp.tipo === 'multipla_escolha') {
-            correto = gabaritoArr.some((g) => String(g || '').trim() === respostaAluno);
-          } else if (resp.tipo === 'lacuna') {
-            correto = gabaritoArr.some((g) => String(g || '').trim().toLowerCase() === respostaAluno.toLowerCase());
-          } else {
-            // Discursiva e associação: não corrigir automaticamente
-            correto = null;
-          }
+          // Correção automática usando o gabarito (aceita múltiplas respostas).
+          correto = corrigirResposta({
+            tipo: resp.tipo,
+            gabarito: resp.gabarito,
+            resposta_correta: resp.resposta_correta,
+            resposta: resp.resposta,
+          });
 
           if (correto === true) {
             pontosGanhos = pontosQuestao;
@@ -274,6 +259,9 @@ class RespostaAvaliacaoService {
           questao_id: resp.questao_id,
           resposta_aluno: resp.resposta,
           resposta_correta: tent.correcao_automatica ? resp.resposta_correta : null,
+          gabarito: tent.correcao_automatica
+            ? normalizarGabarito(resp.gabarito, resp.resposta_correta)
+            : null,
           correto: correto === null ? null : correto,
           pontos_ganhos: pontosGanhos,
           pontos_questao: pontosQuestao,
@@ -299,11 +287,10 @@ class RespostaAvaliacaoService {
       // Registrar resultado no boletim escolar (via tabela de notas)
       if (tent.aluno_id && respostas.rows.length > 0 && notaFinal !== null && respostas.rows[0].disciplina_id) {
         const disciplinaId = respostas.rows[0].disciplina_id;
-        const anoLetivo = new Date().getFullYear();
         await client.query(
-          `INSERT INTO notas (tenant_id, aluno_id, disciplina_id, avaliacao_id, valor, periodo, ano_letivo)
-           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-          [tenant_id, tent.aluno_id, disciplinaId, tent.avaliacao_id, notaFinal, 'prova', anoLetivo]
+          `INSERT INTO notas (tenant_id, aluno_id, disciplina_id, avaliacao_id, valor, periodo)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [tenant_id, tent.aluno_id, disciplinaId, tent.avaliacao_id, notaFinal, 'prova']
         );
       }
 
@@ -357,7 +344,8 @@ class RespostaAvaliacaoService {
     if (tentativa.status === 'finalizada') {
       const respRes = await query(
         `SELECT r.questao_id, r.resposta, r.respondido_em,
-                q.enunciado, q.tipo, q.resposta_correta, q.pontuacao, q.dificuldade
+                q.enunciado, q.tipo, q.resposta_correta, q.gabarito,
+                q.alternativas, q.pontuacao, q.dificuldade
          FROM respostas_avaliacao r
          JOIN questoes q ON q.id = r.questao_id AND q.tenant_id = r.tenant_id
          WHERE r.tentativa_id = $1 AND r.tenant_id = $2

@@ -8,7 +8,7 @@
 -- 1. ESCOLAS (Tenants)
 -- Cada registro = uma escola independente com sua própria administração
 -- ------------------------------------------------------------
-CREATE TABLE escolas (
+CREATE TABLE IF NOT EXISTS escolas (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     nome            VARCHAR(200) NOT NULL,
     nome_fantasia   VARCHAR(200),
@@ -27,14 +27,14 @@ CREATE TABLE escolas (
 );
 
 -- Índice para buscas rápidas por CNPJ e status
-CREATE INDEX idx_escolas_cnpj ON escolas(cnpj);
-CREATE INDEX idx_escolas_ativo ON escolas(ativo);
+CREATE INDEX IF NOT EXISTS idx_escolas_cnpj ON escolas(cnpj);
+CREATE INDEX IF NOT EXISTS idx_escolas_ativo ON escolas(ativo);
 
 -- ------------------------------------------------------------
 -- 2. USUÁRIOS (comum a todos os perfis)
 -- Um usuário pertence a exatamente uma escola (tenant_id)
 -- ------------------------------------------------------------
-CREATE TABLE usuarios (
+CREATE TABLE IF NOT EXISTS usuarios (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id       UUID REFERENCES escolas(id) ON DELETE CASCADE,  -- NULL para master (acesso global)
     nome            VARCHAR(200) NOT NULL,
@@ -49,14 +49,14 @@ CREATE TABLE usuarios (
     atualizado_em   TIMESTAMP DEFAULT NOW()
 );
 
-CREATE INDEX idx_usuarios_tenant ON usuarios(tenant_id);
-CREATE INDEX idx_usuarios_email_tenant ON usuarios(email, tenant_id);
+CREATE INDEX IF NOT EXISTS idx_usuarios_tenant ON usuarios(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_usuarios_email_tenant ON usuarios(email, tenant_id);
 
 -- ------------------------------------------------------------
 -- 3. PERFIS / PAPÉIS (RBAC)
 -- admin, professor, aluno, responsavel, coordenador, secretaria
 -- ------------------------------------------------------------
-CREATE TABLE perfis (
+CREATE TABLE IF NOT EXISTS perfis (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     nome            VARCHAR(50) NOT NULL UNIQUE, -- ex: 'admin', 'professor'
     descricao       TEXT,
@@ -70,13 +70,14 @@ INSERT INTO perfis (nome, descricao) VALUES
 ('professor', 'Professor da escola'),
 ('aluno', 'Aluno matriculado'),
 ('responsavel', 'Pai/responsável legal'),
-('secretaria', 'Funcionário da secretaria');
+('secretaria', 'Funcionário da secretaria')
+ON CONFLICT (nome) DO NOTHING;
 
 -- ------------------------------------------------------------
 -- 4. USUARIO_PERFIS (N:N entre usuário e perfil)
 -- Um usuário pode ter múltiplos perfis dentro de uma escola
 -- ------------------------------------------------------------
-CREATE TABLE usuario_perfis (
+CREATE TABLE IF NOT EXISTS usuario_perfis (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     usuario_id  UUID NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
     perfil_id   UUID NOT NULL REFERENCES perfis(id) ON DELETE CASCADE,
@@ -86,13 +87,13 @@ CREATE TABLE usuario_perfis (
     UNIQUE(usuario_id, perfil_id, tenant_id)
 );
 
-CREATE INDEX idx_usuario_perfis_usuario ON usuario_perfis(usuario_id);
-CREATE INDEX idx_usuario_perfis_tenant ON usuario_perfis(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_usuario_perfis_usuario ON usuario_perfis(usuario_id);
+CREATE INDEX IF NOT EXISTS idx_usuario_perfis_tenant ON usuario_perfis(tenant_id);
 
 -- ------------------------------------------------------------
 -- 5. TURMAS
 -- ------------------------------------------------------------
-CREATE TABLE turmas (
+CREATE TABLE IF NOT EXISTS turmas (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id       UUID NOT NULL REFERENCES escolas(id) ON DELETE CASCADE,
     nome            VARCHAR(100) NOT NULL, -- ex: "6º Ano A", "Turma Manhã"
@@ -104,13 +105,13 @@ CREATE TABLE turmas (
     criado_em       TIMESTAMP DEFAULT NOW()
 );
 
-CREATE INDEX idx_turmas_tenant ON turmas(tenant_id);
-CREATE INDEX idx_turmas_ativa ON turmas(ativa);
+CREATE INDEX IF NOT EXISTS idx_turmas_tenant ON turmas(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_turmas_ativa ON turmas(ativa);
 
 -- ------------------------------------------------------------
 -- 6. DISCIPLINAS
 -- ------------------------------------------------------------
-CREATE TABLE disciplinas (
+CREATE TABLE IF NOT EXISTS disciplinas (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id   UUID NOT NULL REFERENCES escolas(id) ON DELETE CASCADE,
     nome        VARCHAR(100) NOT NULL, -- ex: Matemática, Língua Portuguesa
@@ -120,14 +121,14 @@ CREATE TABLE disciplinas (
     criado_em   TIMESTAMP DEFAULT NOW()
 );
 
-CREATE INDEX idx_disciplinas_tenant ON disciplinas(tenant_id);
-CREATE INDEX idx_disciplinas_ativa ON disciplinas(ativa);
+CREATE INDEX IF NOT EXISTS idx_disciplinas_tenant ON disciplinas(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_disciplinas_ativa ON disciplinas(ativa);
 
 -- ------------------------------------------------------------
 -- 7. SALAS VIRTUAIS
 -- Cada sala pertence a uma turma + disciplina + professor
 -- ------------------------------------------------------------
-CREATE TABLE salas_virtuais (
+CREATE TABLE IF NOT EXISTS salas_virtuais (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id       UUID NOT NULL REFERENCES escolas(id) ON DELETE CASCADE,
     turma_id        UUID REFERENCES turmas(id) ON DELETE SET NULL,
@@ -141,14 +142,14 @@ CREATE TABLE salas_virtuais (
     criado_em       TIMESTAMP DEFAULT NOW()
 );
 
-CREATE INDEX idx_salas_tenant ON salas_virtuais(tenant_id);
-CREATE INDEX idx_salas_codigo ON salas_virtuais(codigo_externo);
-CREATE INDEX idx_salas_professor ON salas_virtuais(professor_id);
+CREATE INDEX IF NOT EXISTS idx_salas_tenant ON salas_virtuais(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_salas_codigo ON salas_virtuais(codigo_externo);
+CREATE INDEX IF NOT EXISTS idx_salas_professor ON salas_virtuais(professor_id);
 
 -- ------------------------------------------------------------
 -- 8. MATRÍCULAS (aluno vinculado a turma)
 -- ------------------------------------------------------------
-CREATE TABLE matriculas (
+CREATE TABLE IF NOT EXISTS matriculas (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id   UUID NOT NULL REFERENCES escolas(id) ON DELETE CASCADE,
     aluno_id    UUID NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
@@ -158,14 +159,14 @@ CREATE TABLE matriculas (
     UNIQUE(aluno_id, turma_id, tenant_id)
 );
 
-CREATE INDEX idx_matriculas_tenant ON matriculas(tenant_id);
-CREATE INDEX idx_matriculas_aluno ON matriculas(aluno_id);
-CREATE INDEX idx_matriculas_turma ON matriculas(turma_id);
+CREATE INDEX IF NOT EXISTS idx_matriculas_tenant ON matriculas(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_matriculas_aluno ON matriculas(aluno_id);
+CREATE INDEX IF NOT EXISTS idx_matriculas_turma ON matriculas(turma_id);
 
 -- ------------------------------------------------------------
 -- 9. SALA_ALUNOS (quais alunos estão em cada sala virtual)
 -- ------------------------------------------------------------
-CREATE TABLE sala_alunos (
+CREATE TABLE IF NOT EXISTS sala_alunos (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id   UUID NOT NULL REFERENCES escolas(id) ON DELETE CASCADE,
     sala_id     UUID NOT NULL REFERENCES salas_virtuais(id) ON DELETE CASCADE,
@@ -174,13 +175,13 @@ CREATE TABLE sala_alunos (
     UNIQUE(sala_id, aluno_id, tenant_id)
 );
 
-CREATE INDEX idx_sala_alunos_tenant ON sala_alunos(tenant_id);
-CREATE INDEX idx_sala_alunos_sala ON sala_alunos(sala_id);
+CREATE INDEX IF NOT EXISTS idx_sala_alunos_tenant ON sala_alunos(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_sala_alunos_sala ON sala_alunos(sala_id);
 
 -- ------------------------------------------------------------
 -- 10. MODULOS (unidades didáticas dentro de uma disciplina/sala)
 -- ------------------------------------------------------------
-CREATE TABLE modulos (
+CREATE TABLE IF NOT EXISTS modulos (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id   UUID NOT NULL REFERENCES escolas(id) ON DELETE CASCADE,
     sala_id     UUID NOT NULL REFERENCES salas_virtuais(id) ON DELETE CASCADE,
@@ -191,13 +192,13 @@ CREATE TABLE modulos (
     criado_em   TIMESTAMP DEFAULT NOW()
 );
 
-CREATE INDEX idx_modulos_tenant ON modulos(tenant_id);
-CREATE INDEX idx_modulos_sala ON modulos(sala_id);
+CREATE INDEX IF NOT EXISTS idx_modulos_tenant ON modulos(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_modulos_sala ON modulos(sala_id);
 
 -- ------------------------------------------------------------
 -- 11. AULAS (conteúdo dentro de um módulo)
 -- ------------------------------------------------------------
-CREATE TABLE aulas (
+CREATE TABLE IF NOT EXISTS aulas (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id       UUID NOT NULL REFERENCES escolas(id) ON DELETE CASCADE,
     modulo_id       UUID NOT NULL REFERENCES modulos(id) ON DELETE CASCADE,
@@ -212,13 +213,13 @@ CREATE TABLE aulas (
     criado_em       TIMESTAMP DEFAULT NOW()
 );
 
-CREATE INDEX idx_aulas_tenant ON aulas(tenant_id);
-CREATE INDEX idx_aulas_modulo ON aulas(modulo_id);
+CREATE INDEX IF NOT EXISTS idx_aulas_tenant ON aulas(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_aulas_modulo ON aulas(modulo_id);
 
 -- ------------------------------------------------------------
 -- 12. EXERCICIOS_INTERATIVOS (vinculados a aulas)
 -- ------------------------------------------------------------
-CREATE TABLE exercicios_interativos (
+CREATE TABLE IF NOT EXISTS exercicios_interativos (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id   UUID NOT NULL REFERENCES escolas(id) ON DELETE CASCADE,
     aula_id     UUID NOT NULL REFERENCES aulas(id) ON DELETE CASCADE,
@@ -232,13 +233,13 @@ CREATE TABLE exercicios_interativos (
     criado_em   TIMESTAMP DEFAULT NOW()
 );
 
-CREATE INDEX idx_exercicios_tenant ON exercicios_interativos(tenant_id);
-CREATE INDEX idx_exercicios_aula ON exercicios_interativos(aula_id);
+CREATE INDEX IF NOT EXISTS idx_exercicios_tenant ON exercicios_interativos(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_exercicios_aula ON exercicios_interativos(aula_id);
 
 -- ------------------------------------------------------------
 -- 13. ATIVIDADES / TAREFAS
 -- ------------------------------------------------------------
-CREATE TABLE atividades (
+CREATE TABLE IF NOT EXISTS atividades (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id       UUID NOT NULL REFERENCES escolas(id) ON DELETE CASCADE,
     sala_id         UUID NOT NULL REFERENCES salas_virtuais(id) ON DELETE CASCADE,
@@ -254,14 +255,14 @@ CREATE TABLE atividades (
     criado_em       TIMESTAMP DEFAULT NOW()
 );
 
-CREATE INDEX idx_atividades_tenant ON atividades(tenant_id);
-CREATE INDEX idx_atividades_sala ON atividades(sala_id);
-CREATE INDEX idx_atividades_prazo ON atividades(prazo_entrega);
+CREATE INDEX IF NOT EXISTS idx_atividades_tenant ON atividades(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_atividades_sala ON atividades(sala_id);
+CREATE INDEX IF NOT EXISTS idx_atividades_prazo ON atividades(prazo_entrega);
 
 -- ------------------------------------------------------------
 -- 14. QUESTOES (banco de questões para provas)
 -- ------------------------------------------------------------
-CREATE TABLE questoes (
+CREATE TABLE IF NOT EXISTS questoes (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id   UUID NOT NULL REFERENCES escolas(id) ON DELETE CASCADE,
     disciplina_id UUID REFERENCES disciplinas(id) ON DELETE SET NULL,
@@ -276,10 +277,10 @@ CREATE TABLE questoes (
     criado_em   TIMESTAMP DEFAULT NOW()
 );
 
-CREATE INDEX idx_questoes_tenant ON questoes(tenant_id);
-CREATE INDEX idx_questoes_disciplina ON questoes(disciplina_id);
-CREATE INDEX idx_questoes_codigo_bncc ON questoes(codigo_bncc);
-CREATE INDEX idx_questoes_origem ON questoes(origem);
+CREATE INDEX IF NOT EXISTS idx_questoes_tenant ON questoes(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_questoes_disciplina ON questoes(disciplina_id);
+CREATE INDEX IF NOT EXISTS idx_questoes_codigo_bncc ON questoes(codigo_bncc);
+CREATE INDEX IF NOT EXISTS idx_questoes_origem ON questoes(origem);
 
 -- ------------------------------------------------------------
 -- 14.1 GABARITO (resposta correta / multipla resposta por questao)
@@ -307,7 +308,7 @@ CREATE INDEX IF NOT EXISTS idx_historico_gabaritos_questao ON historico_gabarito
 -- ------------------------------------------------------------
 -- 15. AVALIACOES (provas montadas a partir de questões)
 -- ------------------------------------------------------------
-CREATE TABLE avaliacoes (
+CREATE TABLE IF NOT EXISTS avaliacoes (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id       UUID NOT NULL REFERENCES escolas(id) ON DELETE CASCADE,
     atividade_id    UUID REFERENCES atividades(id) ON DELETE SET NULL,
@@ -319,13 +320,13 @@ CREATE TABLE avaliacoes (
     criado_em       TIMESTAMP DEFAULT NOW()
 );
 
-CREATE INDEX idx_avaliacoes_tenant ON avaliacoes(tenant_id);
-CREATE INDEX idx_avaliacoes_atividade ON avaliacoes(atividade_id);
+CREATE INDEX IF NOT EXISTS idx_avaliacoes_tenant ON avaliacoes(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_avaliacoes_atividade ON avaliacoes(atividade_id);
 
 -- ------------------------------------------------------------
 -- 16. AVALIACAO_QUESTOES (questões sorteadas/vinculadas a uma avaliação)
 -- ------------------------------------------------------------
-CREATE TABLE avaliacao_questoes (
+CREATE TABLE IF NOT EXISTS avaliacao_questoes (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id       UUID NOT NULL REFERENCES escolas(id) ON DELETE CASCADE,
     avaliacao_id    UUID NOT NULL REFERENCES avaliacoes(id) ON DELETE CASCADE,
@@ -334,13 +335,13 @@ CREATE TABLE avaliacao_questoes (
     UNIQUE(avaliacao_id, questao_id, tenant_id)
 );
 
-CREATE INDEX idx_avaliacao_questoes_tenant ON avaliacao_questoes(tenant_id);
-CREATE INDEX idx_avaliacao_questoes_avaliacao ON avaliacao_questoes(avaliacao_id);
+CREATE INDEX IF NOT EXISTS idx_avaliacao_questoes_tenant ON avaliacao_questoes(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_avaliacao_questoes_avaliacao ON avaliacao_questoes(avaliacao_id);
 
 -- ------------------------------------------------------------
 -- 17. ENTREGAS (aluno entrega atividade)
 -- ------------------------------------------------------------
-CREATE TABLE entregas (
+CREATE TABLE IF NOT EXISTS entregas (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id   UUID NOT NULL REFERENCES escolas(id) ON DELETE CASCADE,
     atividade_id UUID NOT NULL REFERENCES atividades(id) ON DELETE CASCADE,
@@ -356,15 +357,15 @@ CREATE TABLE entregas (
     UNIQUE(atividade_id, aluno_id, tenant_id)
 );
 
-CREATE INDEX idx_entregas_tenant ON entregas(tenant_id);
-CREATE INDEX idx_entregas_atividade ON entregas(atividade_id);
-CREATE INDEX idx_entregas_aluno ON entregas(aluno_id);
-CREATE INDEX idx_entregas_status ON entregas(status);
+CREATE INDEX IF NOT EXISTS idx_entregas_tenant ON entregas(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_entregas_atividade ON entregas(atividade_id);
+CREATE INDEX IF NOT EXISTS idx_entregas_aluno ON entregas(aluno_id);
+CREATE INDEX IF NOT EXISTS idx_entregas_status ON entregas(status);
 
 -- ------------------------------------------------------------
 -- 18. NOTAS
 -- ------------------------------------------------------------
-CREATE TABLE notas (
+CREATE TABLE IF NOT EXISTS notas (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id   UUID NOT NULL REFERENCES escolas(id) ON DELETE CASCADE,
     aluno_id    UUID NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
@@ -375,14 +376,14 @@ CREATE TABLE notas (
     criado_em   TIMESTAMP DEFAULT NOW()
 );
 
-CREATE INDEX idx_notas_tenant ON notas(tenant_id);
-CREATE INDEX idx_notas_aluno ON notas(aluno_id);
-CREATE INDEX idx_notas_disciplina ON notas(disciplina_id);
+CREATE INDEX IF NOT EXISTS idx_notas_tenant ON notas(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_notas_aluno ON notas(aluno_id);
+CREATE INDEX IF NOT EXISTS idx_notas_disciplina ON notas(disciplina_id);
 
 -- ------------------------------------------------------------
 -- 19. FREQUENCIAS
 -- ------------------------------------------------------------
-CREATE TABLE frequencias (
+CREATE TABLE IF NOT EXISTS frequencias (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id   UUID NOT NULL REFERENCES escolas(id) ON DELETE CASCADE,
     aluno_id    UUID NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
@@ -394,14 +395,14 @@ CREATE TABLE frequencias (
     UNIQUE(aluno_id, turma_id, data_aula, tenant_id)
 );
 
-CREATE INDEX idx_frequencias_tenant ON frequencias(tenant_id);
-CREATE INDEX idx_frequencias_aluno ON frequencias(aluno_id);
-CREATE INDEX idx_frequencias_data ON frequencias(data_aula);
+CREATE INDEX IF NOT EXISTS idx_frequencias_tenant ON frequencias(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_frequencias_aluno ON frequencias(aluno_id);
+CREATE INDEX IF NOT EXISTS idx_frequencias_data ON frequencias(data_aula);
 
 -- ------------------------------------------------------------
 -- 20. MENSAGENS (comunicação interna)
 -- ------------------------------------------------------------
-CREATE TABLE mensagens (
+CREATE TABLE IF NOT EXISTS mensagens (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id   UUID NOT NULL REFERENCES escolas(id) ON DELETE CASCADE,
     remetente_id UUID NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
@@ -414,14 +415,14 @@ CREATE TABLE mensagens (
     enviado_em  TIMESTAMP DEFAULT NOW()
 );
 
-CREATE INDEX idx_mensagens_tenant ON mensagens(tenant_id);
-CREATE INDEX idx_mensagens_destinatario ON mensagens(destinatario_id);
-CREATE INDEX idx_mensagens_enviado ON mensagens(enviado_em);
+CREATE INDEX IF NOT EXISTS idx_mensagens_tenant ON mensagens(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_mensagens_destinatario ON mensagens(destinatario_id);
+CREATE INDEX IF NOT EXISTS idx_mensagens_enviado ON mensagens(enviado_em);
 
 -- ------------------------------------------------------------
 -- 21. NOTIFICAÇÕES
 -- ------------------------------------------------------------
-CREATE TABLE notificacoes (
+CREATE TABLE IF NOT EXISTS notificacoes (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id   UUID NOT NULL REFERENCES escolas(id) ON DELETE CASCADE,
     usuario_id  UUID NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
@@ -433,14 +434,14 @@ CREATE TABLE notificacoes (
     criado_em   TIMESTAMP DEFAULT NOW()
 );
 
-CREATE INDEX idx_notificacoes_tenant ON notificacoes(tenant_id);
-CREATE INDEX idx_notificacoes_usuario ON notificacoes(usuario_id);
-CREATE INDEX idx_notificacoes_lida ON notificacoes(lida);
+CREATE INDEX IF NOT EXISTS idx_notificacoes_tenant ON notificacoes(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_notificacoes_usuario ON notificacoes(usuario_id);
+CREATE INDEX IF NOT EXISTS idx_notificacoes_lida ON notificacoes(lida);
 
 -- ------------------------------------------------------------
 -- 22. CALENDARIO ESCOLAR (eventos)
 -- ------------------------------------------------------------
-CREATE TABLE eventos_calendario (
+CREATE TABLE IF NOT EXISTS eventos_calendario (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id   UUID NOT NULL REFERENCES escolas(id) ON DELETE CASCADE,
     titulo      VARCHAR(200) NOT NULL,
@@ -452,13 +453,13 @@ CREATE TABLE eventos_calendario (
     criado_em   TIMESTAMP DEFAULT NOW()
 );
 
-CREATE INDEX idx_eventos_tenant ON eventos_calendario(tenant_id);
-CREATE INDEX idx_eventos_data ON eventos_calendario(data_inicio);
+CREATE INDEX IF NOT EXISTS idx_eventos_tenant ON eventos_calendario(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_eventos_data ON eventos_calendario(data_inicio);
 
 -- ------------------------------------------------------------
 -- 23. CERTIFICADOS
 -- ------------------------------------------------------------
-CREATE TABLE certificados (
+CREATE TABLE IF NOT EXISTS certificados (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id   UUID NOT NULL REFERENCES escolas(id) ON DELETE CASCADE,
     aluno_id    UUID NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
@@ -470,14 +471,14 @@ CREATE TABLE certificados (
     emitido_em  TIMESTAMP DEFAULT NOW()
 );
 
-CREATE INDEX idx_certificados_tenant ON certificados(tenant_id);
-CREATE INDEX idx_certificados_aluno ON certificados(aluno_id);
-CREATE INDEX idx_certificados_validacao ON certificados(codigo_validacao);
+CREATE INDEX IF NOT EXISTS idx_certificados_tenant ON certificados(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_certificados_aluno ON certificados(aluno_id);
+CREATE INDEX IF NOT EXISTS idx_certificados_validacao ON certificados(codigo_validacao);
 
 -- ------------------------------------------------------------
 -- 24. AUDITORIA (registro de ações administrativas)
 -- ------------------------------------------------------------
-CREATE TABLE auditoria (
+CREATE TABLE IF NOT EXISTS auditoria (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id   UUID NOT NULL REFERENCES escolas(id) ON DELETE CASCADE,
     usuario_id  UUID REFERENCES usuarios(id) ON DELETE SET NULL,
@@ -489,14 +490,14 @@ CREATE TABLE auditoria (
     criado_em   TIMESTAMP DEFAULT NOW()
 );
 
-CREATE INDEX idx_auditoria_tenant ON auditoria(tenant_id);
-CREATE INDEX idx_auditoria_usuario ON auditoria(usuario_id);
-CREATE INDEX idx_auditoria_acao ON auditoria(acao);
+CREATE INDEX IF NOT EXISTS idx_auditoria_tenant ON auditoria(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_auditoria_usuario ON auditoria(usuario_id);
+CREATE INDEX IF NOT EXISTS idx_auditoria_acao ON auditoria(acao);
 
 -- ------------------------------------------------------------
 -- 25. CONQUISTAS / GAMIFICAÇÃO
 -- ------------------------------------------------------------
-CREATE TABLE conquistas (
+CREATE TABLE IF NOT EXISTS conquistas (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id   UUID NOT NULL REFERENCES escolas(id) ON DELETE CASCADE,
     nome        VARCHAR(100) NOT NULL,
@@ -506,9 +507,9 @@ CREATE TABLE conquistas (
     criado_em   TIMESTAMP DEFAULT NOW()
 );
 
-CREATE INDEX idx_conquistas_tenant ON conquistas(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_conquistas_tenant ON conquistas(tenant_id);
 
-CREATE TABLE aluno_conquistas (
+CREATE TABLE IF NOT EXISTS aluno_conquistas (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id   UUID NOT NULL REFERENCES escolas(id) ON DELETE CASCADE,
     aluno_id    UUID NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
@@ -517,13 +518,13 @@ CREATE TABLE aluno_conquistas (
     UNIQUE(aluno_id, conquista_id, tenant_id)
 );
 
-CREATE INDEX idx_aluno_conquistas_tenant ON aluno_conquistas(tenant_id);
-CREATE INDEX idx_aluno_conquistas_aluno ON aluno_conquistas(aluno_id);
+CREATE INDEX IF NOT EXISTS idx_aluno_conquistas_tenant ON aluno_conquistas(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_aluno_conquistas_aluno ON aluno_conquistas(aluno_id);
 
 -- ------------------------------------------------------------
 -- 26. TENTATIVAS DE AVALIAÇÃO (alunos respondendo provas)
 -- ------------------------------------------------------------
-CREATE TABLE tentativas_avaliacao (
+CREATE TABLE IF NOT EXISTS tentativas_avaliacao (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id   UUID NOT NULL REFERENCES escolas(id) ON DELETE CASCADE,
     avaliacao_id UUID NOT NULL REFERENCES avaliacoes(id) ON DELETE CASCADE,
@@ -534,14 +535,14 @@ CREATE TABLE tentativas_avaliacao (
     finished_at TIMESTAMP
 );
 
-CREATE INDEX idx_tentativas_avaliacao_tenant ON tentativas_avaliacao(tenant_id);
-CREATE INDEX idx_tentativas_avaliacao_aluno ON tentativas_avaliacao(aluno_id);
-CREATE INDEX idx_tentativas_avaliacao_avaliacao ON tentativas_avaliacao(avaliacao_id);
+CREATE INDEX IF NOT EXISTS idx_tentativas_avaliacao_tenant ON tentativas_avaliacao(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_tentativas_avaliacao_aluno ON tentativas_avaliacao(aluno_id);
+CREATE INDEX IF NOT EXISTS idx_tentativas_avaliacao_avaliacao ON tentativas_avaliacao(avaliacao_id);
 
 -- ------------------------------------------------------------
 -- 27. RESPOSTAS DE AVALIAÇÃO (respostas do aluno em cada questão)
 -- ------------------------------------------------------------
-CREATE TABLE respostas_avaliacao (
+CREATE TABLE IF NOT EXISTS respostas_avaliacao (
     id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id     UUID NOT NULL REFERENCES escolas(id) ON DELETE CASCADE,
     tentativa_id  UUID NOT NULL REFERENCES tentativas_avaliacao(id) ON DELETE CASCADE,
@@ -550,14 +551,14 @@ CREATE TABLE respostas_avaliacao (
     respondido_em TIMESTAMP DEFAULT NOW()
 );
 
-CREATE INDEX idx_respostas_avaliacao_tenant ON respostas_avaliacao(tenant_id);
-CREATE INDEX idx_respostas_avaliacao_tentativa ON respostas_avaliacao(tentativa_id);
-CREATE INDEX idx_respostas_avaliacao_questao ON respostas_avaliacao(questao_id);
+CREATE INDEX IF NOT EXISTS idx_respostas_avaliacao_tenant ON respostas_avaliacao(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_respostas_avaliacao_tentativa ON respostas_avaliacao(tentativa_id);
+CREATE INDEX IF NOT EXISTS idx_respostas_avaliacao_questao ON respostas_avaliacao(questao_id);
 
 -- ------------------------------------------------------------
 -- 28. PROVAS EXTERNAS (ENEM, simulados, provas externas)
 -- ------------------------------------------------------------
-CREATE TABLE provas_externas (
+CREATE TABLE IF NOT EXISTS provas_externas (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id       UUID NOT NULL REFERENCES escolas(id) ON DELETE CASCADE,
     nome            VARCHAR(200) NOT NULL,
@@ -571,13 +572,13 @@ CREATE TABLE provas_externas (
     criado_em       TIMESTAMP DEFAULT NOW()
 );
 
-CREATE INDEX idx_provas_externas_tenant ON provas_externas(tenant_id);
-CREATE INDEX idx_provas_externas_data ON provas_externas(data_aplicacao);
+CREATE INDEX IF NOT EXISTS idx_provas_externas_tenant ON provas_externas(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_provas_externas_data ON provas_externas(data_aplicacao);
 
 -- ------------------------------------------------------------
 -- 29. RESULTADOS DE PROVAS EXTERNAS
 -- ------------------------------------------------------------
-CREATE TABLE resultados_provas_externas (
+CREATE TABLE IF NOT EXISTS resultados_provas_externas (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id       UUID NOT NULL REFERENCES escolas(id) ON DELETE CASCADE,
     prova_externa_id UUID NOT NULL REFERENCES provas_externas(id) ON DELETE CASCADE,
@@ -590,14 +591,14 @@ CREATE TABLE resultados_provas_externas (
     criado_em       TIMESTAMP DEFAULT NOW()
 );
 
-CREATE INDEX idx_resultados_provas_tenant ON resultados_provas_externas(tenant_id);
-CREATE INDEX idx_resultados_provas_aluno ON resultados_provas_externas(aluno_id);
-CREATE INDEX idx_resultados_provas_prova ON resultados_provas_externas(prova_externa_id);
+CREATE INDEX IF NOT EXISTS idx_resultados_provas_tenant ON resultados_provas_externas(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_resultados_provas_aluno ON resultados_provas_externas(aluno_id);
+CREATE INDEX IF NOT EXISTS idx_resultados_provas_prova ON resultados_provas_externas(prova_externa_id);
 
 -- ------------------------------------------------------------
 -- 30. CADASTRO DE ALUNOS VIA LINK / QR CODE
 -- ------------------------------------------------------------
-CREATE TABLE cadastro_aluno_link (
+CREATE TABLE IF NOT EXISTS cadastro_aluno_link (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id       UUID NOT NULL REFERENCES escolas(id) ON DELETE CASCADE,
     token           VARCHAR(100) UNIQUE NOT NULL,
@@ -615,15 +616,15 @@ CREATE TABLE cadastro_aluno_link (
     criado_em       TIMESTAMP DEFAULT NOW()
 );
 
-CREATE INDEX idx_cadastro_aluno_link_tenant ON cadastro_aluno_link(tenant_id);
-CREATE INDEX idx_cadastro_aluno_link_token ON cadastro_aluno_link(token);
-CREATE INDEX idx_cadastro_aluno_link_usado ON cadastro_aluno_link(usado);
-CREATE INDEX idx_cadastro_aluno_link_expira ON cadastro_aluno_link(expira_em);
+CREATE INDEX IF NOT EXISTS idx_cadastro_aluno_link_tenant ON cadastro_aluno_link(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_cadastro_aluno_link_token ON cadastro_aluno_link(token);
+CREATE INDEX IF NOT EXISTS idx_cadastro_aluno_link_usado ON cadastro_aluno_link(usado);
+CREATE INDEX IF NOT EXISTS idx_cadastro_aluno_link_expira ON cadastro_aluno_link(expira_em);
 
 -- ------------------------------------------------------------
 -- 31. BOLETIM ESCOLAR
 -- ------------------------------------------------------------
-CREATE TABLE boletim_escolar (
+CREATE TABLE IF NOT EXISTS boletim_escolar (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id       UUID NOT NULL REFERENCES escolas(id) ON DELETE CASCADE,
     aluno_id        UUID NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
@@ -638,9 +639,9 @@ CREATE TABLE boletim_escolar (
     UNIQUE(aluno_id, periodo, ano_letivo, tenant_id)
 );
 
-CREATE INDEX idx_boletim_tenant ON boletim_escolar(tenant_id);
-CREATE INDEX idx_boletim_aluno ON boletim_escolar(aluno_id);
-CREATE INDEX idx_boletim_periodo ON boletim_escolar(periodo, ano_letivo);
+CREATE INDEX IF NOT EXISTS idx_boletim_tenant ON boletim_escolar(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_boletim_aluno ON boletim_escolar(aluno_id);
+CREATE INDEX IF NOT EXISTS idx_boletim_periodo ON boletim_escolar(periodo, ano_letivo);
 
 -- ============================================================================
 -- COMENTÁRIO: POLÍTICA DE SEGURANÇA (RLS) - Row Level Security

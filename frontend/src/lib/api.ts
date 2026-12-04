@@ -11,6 +11,25 @@ export interface ApiResponse<T = unknown> {
 
 let token: string | null = null;
 
+/**
+ * Restaura o token salvo pelo zustand (persist) quando a página é recarregada.
+ * Sem isso, o dashboard apareceria "logado" mas as chamadas à API iriam sem
+ * o header Authorization e retornariam 401.
+ */
+function restaurarToken() {
+  if (typeof window === 'undefined') return;
+  try {
+    const raw = window.localStorage.getItem('escola-virtual-auth');
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as { state?: { token?: string | null } };
+    if (parsed?.state?.token) token = parsed.state.token;
+  } catch {
+    // ignora storage inválido
+  }
+}
+
+restaurarToken();
+
 export function setToken(t: string | null) {
   token = t;
 }
