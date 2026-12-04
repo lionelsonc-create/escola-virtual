@@ -236,6 +236,11 @@ CREATE TABLE IF NOT EXISTS exercicios_interativos (
 CREATE INDEX IF NOT EXISTS idx_exercicios_tenant ON exercicios_interativos(tenant_id);
 CREATE INDEX IF NOT EXISTS idx_exercicios_aula ON exercicios_interativos(aula_id);
 
+-- Compatibilidade: o serviço de exercícios usa tipo + alternativas (JSONB),
+-- mantendo também as colunas alternativa_a..d para dados legados.
+ALTER TABLE exercicios_interativos ADD COLUMN IF NOT EXISTS tipo VARCHAR(30) DEFAULT 'multipla_escolha';
+ALTER TABLE exercicios_interativos ADD COLUMN IF NOT EXISTS alternativas JSONB DEFAULT '[]';
+
 -- ------------------------------------------------------------
 -- 13. ATIVIDADES / TAREFAS
 -- ------------------------------------------------------------
