@@ -11,7 +11,7 @@ class AtividadeService {
    */
   static async listarAtividades(sala_id, tenant_id, { tipo, publicado, busca }) {
     let sql = `
-      SELECT id, nome, descricao, tipo, instrucoes, prazo_entrega,
+      SELECT id, titulo, descricao, tipo, instrucoes, prazo_entrega,
              pontuacao_maxima, permite_arquivo, publicado, criado_em
       FROM atividades
       WHERE sala_id = $1 AND tenant_id = $2
@@ -32,7 +32,7 @@ class AtividadeService {
     }
 
     if (busca) {
-      sql += ` AND (nome ILIKE $${idx} OR descricao ILIKE $${idx})`;
+      sql += ` AND (titulo ILIKE $${idx} OR descricao ILIKE $${idx})`;
       valores.push(`%${busca}%`);
       idx++;
     }
@@ -48,7 +48,7 @@ class AtividadeService {
    */
   static async buscarAtividadePorId(id, tenant_id) {
     const res = await query(
-      `SELECT id, sala_id, disciplina_id, nome, descricao, tipo, instrucoes,
+      `SELECT id, sala_id, disciplina_id, titulo, descricao, tipo, instrucoes,
               prazo_entrega, pontuacao_maxima, permite_arquivo, publicado, criado_em
        FROM atividades
        WHERE id = $1 AND tenant_id = $2`,
@@ -61,7 +61,8 @@ class AtividadeService {
    * Cria uma nova atividade vinculada a uma sala.
    * Valida que a sala pertence ao tenant.
    */
-  static async criarAtividade(tenant_id, { sala_id, disciplina_id, nome, descricao, tipo, instrucoes, prazo_entrega, pontuacao_maxima, permite_arquivo }) {
+  static async criarAtividade(tenant_id, { sala_id, disciplina_id, titulo, nome, descricao, tipo, instrucoes, prazo_entrega, pontuacao_maxima, permite_arquivo }) {
+    const tituloAtividade = titulo || nome;
     const client = await getClient();
     try {
       await client.query('BEGIN');
@@ -87,11 +88,11 @@ class AtividadeService {
       }
 
       const res = await client.query(
-        `INSERT INTO atividades (tenant_id, sala_id, disciplina_id, nome, descricao, tipo, instrucoes, prazo_entrega, pontuacao_maxima, permite_arquivo, publicado)
+        `INSERT INTO atividades (tenant_id, sala_id, disciplina_id, titulo, descricao, tipo, instrucoes, prazo_entrega, pontuacao_maxima, permite_arquivo, publicado)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, false)
-         RETURNING id, sala_id, disciplina_id, nome, descricao, tipo, instrucoes, prazo_entrega, pontuacao_maxima, permite_arquivo, publicado, criado_em`,
+         RETURNING id, sala_id, disciplina_id, titulo, descricao, tipo, instrucoes, prazo_entrega, pontuacao_maxima, permite_arquivo, publicado, criado_em`,
         [
-          tenant_id, sala_id, disciplina_id || null, nome, descricao || null,
+          tenant_id, sala_id, disciplina_id || null, tituloAtividade, descricao || null,
           tipo || 'tarefa', instrucoes || null, prazo_entrega || null,
           pontuacao_maxima || 100, permite_arquivo !== false,
         ]
@@ -112,7 +113,7 @@ class AtividadeService {
    */
   static async atualizarAtividade(id, tenant_id, dados) {
     const camposPermitidos = [
-      'nome', 'descricao', 'tipo', 'instrucoes', 'prazo_entrega',
+      'titulo', 'descricao', 'tipo', 'instrucoes', 'prazo_entrega',
       'pontuacao_maxima', 'permite_arquivo', 'publicado'
     ];
 
@@ -137,7 +138,7 @@ class AtividadeService {
       UPDATE atividades
       SET ${campos.join(', ')}
       WHERE id = $${idx} AND tenant_id = $${idx + 1}
-      RETURNING id, nome, descricao, tipo, instrucoes, prazo_entrega,
+      RETURNING id, titulo, descricao, tipo, instrucoes, prazo_entrega,
                 pontuacao_maxima, permite_arquivo, publicado
     `;
 

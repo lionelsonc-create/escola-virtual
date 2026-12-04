@@ -11,7 +11,7 @@ class AvaliacaoService {
    */
   static async listarAvaliacoes(tenant_id, { publicado, atividade_id, busca }) {
     let sql = `
-      SELECT a.id, a.atividade_id, at.nome AS atividade_nome, a.nome,
+      SELECT a.id, a.atividade_id, at.titulo AS atividade_nome, a.nome,
              a.tempo_minutos, a.sorteio_questoes, a.correcao_automatica,
              a.publicado, a.criado_em,
              COUNT(aq.questao_id) AS total_questoes
@@ -36,12 +36,12 @@ class AvaliacaoService {
     }
 
     if (busca) {
-      sql += ` AND (a.nome ILIKE $${idx} OR at.nome ILIKE $${idx})`;
+      sql += ` AND (a.nome ILIKE $${idx} OR at.titulo ILIKE $${idx})`;
       valores.push(`%${busca}%`);
       idx++;
     }
 
-    sql += ` GROUP BY a.id, a.atividade_id, at.nome, a.nome, a.tempo_minutos,
+    sql += ` GROUP BY a.id, a.atividade_id, at.titulo, a.nome, a.tempo_minutos,
                  a.sorteio_questoes, a.correcao_automatica, a.publicado, a.criado_em
              ORDER BY a.criado_em DESC`;
 
@@ -54,7 +54,7 @@ class AvaliacaoService {
    */
   static async buscarAvaliacaoPorId(id, tenant_id) {
     const res = await query(
-      `SELECT a.id, a.atividade_id, at.nome AS atividade_nome, a.nome,
+      `SELECT a.id, a.atividade_id, at.titulo AS atividade_nome, a.nome,
               a.tempo_minutos, a.sorteio_questoes, a.correcao_automatica,
               a.publicado, a.criado_em
        FROM avaliacoes a

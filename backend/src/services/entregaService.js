@@ -194,7 +194,7 @@ class EntregaService {
    */
   static async listarPendentesCorrecao(tenant_id, professor_id) {
     const res = await query(
-      `SELECT e.id, e.atividade_id, a.nome AS atividade_nome, e.aluno_id,
+      `SELECT e.id, e.atividade_id, a.titulo AS atividade_nome, e.aluno_id,
               u.nome AS aluno_nome, e.data_entrega, e.status
        FROM entregas e
        JOIN atividades a ON a.id = e.atividade_id AND a.tenant_id = e.tenant_id
@@ -216,7 +216,7 @@ class EntregaService {
    */
   static async listarEntregasAluno(aluno_id, tenant_id, { status }) {
     let sql = `
-      SELECT e.id, e.atividade_id, a.nome AS atividade_nome, a.sala_id,
+      SELECT e.id, e.atividade_id, a.titulo AS atividade_nome, a.sala_id,
              s.nome AS sala_nome, e.status, e.nota, e.feedback,
              e.data_entrega, e.corrigido_em
       FROM entregas e

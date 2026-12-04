@@ -89,17 +89,19 @@ class AtividadeController {
     try {
       const { sala_id } = req.params;
       const tenant_id = req.tenant_id;
-      const { nome, descricao, tipo, instrucoes, prazo_entrega, pontuacao_maxima, permite_arquivo } = req.body;
+      const { titulo, nome, descricao, tipo, instrucoes, prazo_entrega, pontuacao_maxima, permite_arquivo } = req.body;
+      const tituloAtividade = titulo || nome;
 
-      if (!nome) {
+      if (!tituloAtividade) {
         return res.status(400).json({
           sucesso: false,
-          erro: 'Campo obrigatório: nome',
+          erro: 'Campo obrigatório: titulo',
         });
       }
 
       const atividade = await AtividadeService.criarAtividade(tenant_id, {
         sala_id,
+        titulo: tituloAtividade,
         descricao,
         tipo,
         instrucoes,
@@ -139,7 +141,13 @@ class AtividadeController {
       const { id } = req.params;
       const tenant_id = req.tenant_id;
 
-      const atividade = await AtividadeService.atualizarAtividade(id, tenant_id, req.body);
+      const dados = { ...req.body };
+      if (dados.titulo === undefined && dados.nome !== undefined) {
+        dados.titulo = dados.nome;
+      }
+      delete dados.nome;
+
+      const atividade = await AtividadeService.atualizarAtividade(id, tenant_id, dados);
 
       if (!atividade) {
         return res.status(404).json({
