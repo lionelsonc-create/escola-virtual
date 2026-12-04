@@ -57,10 +57,16 @@ class CadastroAlunoLinkController {
 
       const links = await CadastroAlunoLinkService.listarLinks(tenant_id, { usado });
 
+      const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3001';
+      const dados = links.map((link) => ({
+        ...link,
+        link_cadastro: `${frontendUrl}/cadastro?token=${link.token}`,
+      }));
+
       return res.json({
         sucesso: true,
-        dados: links,
-        total: links.length,
+        dados,
+        total: dados.length,
       });
     } catch (err) {
       console.error('Erro ao listar links:', err.message);

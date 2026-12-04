@@ -293,11 +293,11 @@ export default function DashboardPage() {
                 <ul className="space-y-2">
                   {links.map((l) => (
                     <li key={l.id} className="flex items-center gap-3 rounded-lg border border-slate-200 px-3 py-2 text-sm">
-                      <QrCode value={l.link_cadastro} size={72} alt={`QR Code de ${l.nome_aluno || l.email_aluno || 'aluno'}`} />
+                      <QrCode value={l.link_cadastro || l.qr_code_data || ''} size={72} alt={`QR Code de ${l.nome_aluno || l.email_aluno || 'aluno'}`} />
                       <div className="min-w-0">
                         <span className="font-medium">{l.nome_aluno || l.email_aluno || 'Aluno'}</span>
                         <span className="ml-2 text-slate-500">{l.usado ? 'Usado' : 'Disponível'}</span>
-                        <div className="mt-1 break-all text-xs text-slate-600">{l.link_cadastro}</div>
+                        <div className="mt-1 break-all text-xs text-slate-600">{l.link_cadastro || l.qr_code_data}</div>
                       </div>
                     </li>
                   ))}
